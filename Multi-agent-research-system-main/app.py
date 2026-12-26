@@ -1,3 +1,4 @@
+import base64
 import os
 import streamlit as st
 import time
@@ -314,6 +315,22 @@ def step_card(num: str, title: str, state: str, desc: str = ""):
     """, unsafe_allow_html=True)
 
 
+# ── Helper: download button ───────────────────────────────────────────────────
+def download_report(report: str, file_name: str):
+    """Build the file in the browser. st.download_button fetches it from the server,
+    which fails on Vercel when the request reaches another instance of the app."""
+    data = base64.b64encode(report.encode("utf-8")).decode("ascii")
+    st.iframe(f"""
+    <style>
+        body {{ margin: 0; }}
+        a {{ display: inline-block; padding: 0.5rem 0.9rem; border: 1px solid rgba(255,140,50,0.4);
+            border-radius: 10px; color: #f0ebe0; font: 0.9rem sans-serif; text-decoration: none; }}
+        a:hover, a:focus-visible {{ border-color: #ff8c32; color: #ff8c32; }}
+    </style>
+    <a download="{file_name}" href="data:text/markdown;charset=utf-8;base64,{data}">⬇  Download Report (.md)</a>
+    """, height=48)
+
+
 # ── Session state init ────────────────────────────────────────────────────────
 for key in ("results", "running", "done"):
     if key not in st.session_state:
@@ -495,12 +512,7 @@ if r:
         st.markdown("</div>", unsafe_allow_html=True)
 
         # Download
-        st.download_button(
-            label="⬇  Download Report (.md)",
-            data=r["writer"],
-            file_name=f"research_report_{int(time.time())}.md",
-            mime="text/markdown",
-        )
+        download_report(r["writer"], f"research_report_{int(time.time())}.md")
 
     # Critic feedback
     if "critic" in r:
