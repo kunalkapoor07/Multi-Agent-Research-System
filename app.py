@@ -450,6 +450,8 @@ def show_card(step: str, status: str):
 
 results = st.session_state.results
 for step in STEPS:
+    if step == "plan" and "search" in results and "plan" not in results:
+        continue
     if step == st.session_state.failed_step:
         show_card(step, "failed")
     else:
@@ -511,6 +513,8 @@ if report:
 if "search" in results:
     with st.expander("🔍 Search summary"):
         st.markdown(results["search"])
+        for query in results.get("plan", []):
+            st.text(query)
 
 if "reader" in results:
     with st.expander(f"📄 Pages read ({len(results['pages'])})"):
