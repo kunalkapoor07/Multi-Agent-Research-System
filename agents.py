@@ -4,7 +4,7 @@ from datetime import date
 from langchain.agents import create_agent
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from tools import scrape_url
+from reader_guard import build_source_reader
 from dotenv import load_dotenv
 from model_config import research_provider
 
@@ -52,10 +52,10 @@ planner_chain = planner_prompt | llm | StrOutputParser()
 
 #2nd agent 
 
-def build_reader_agent():
+def build_reader_agent(search_results: str):
     return create_agent(
         model = llm,
-        tools = [scrape_url],
+        tools = [build_source_reader(search_results)],
         system_prompt = (
             "You read web pages for a researcher. Scrape the 2 or 3 most relevant and reliable URLs "
             "from the search results. If a page can't be read, try another, up to 5 tries in total. "

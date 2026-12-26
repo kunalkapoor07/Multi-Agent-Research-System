@@ -33,7 +33,7 @@ flowchart LR
 |---|---|
 | **1. Research Plan** | Breaks the topic into up to three distinct search queries |
 | **2. Web Search** | Sends the queries to Tavily concurrently and shows the plan and result count in the search summary |
-| **3. Reader Agent** | Chooses relevant pages and takes notes |
+| **3. Reader Agent** | Chooses relevant pages from the search results and takes notes; a run-scoped tool permits at most five network reads |
 | **4. Writer Chain** | Drafts a structured report from topic-ranked passages and their original source URLs |
 | **5. Critic Chain** | Reviews the draft against gathered evidence, identifying claims needing support and possible contradictions |
 | **6. Final Revision** | Rewrites the draft and checks which citation links match pages the reader opened |
@@ -141,6 +141,7 @@ Without `ACCESS_CODE`, anyone with the link can run research on your API credits
 - The PDF's built-in fonts cover a limited range of characters. Download Markdown to preserve the complete Unicode text.
 - On Vercel's Hobby plan a connection lasts at most 5 minutes. After that the page reconnects and may lose the current report.
 - The reader keeps the first 15,000 characters of a page and refuses addresses on private networks.
+- Search snippets are bounded and flattened; the reader cannot request an unlisted URL directly. Public redirects are still allowed and validated at each hop, and repeated reads use an in-memory run cache.
 
 ## Built with
 
