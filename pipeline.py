@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from citations import append_citation_audit
+from model_config import ModelConfigurationError
 from retrieval import retrieve_passages
 from tools import SCRAPE_FAILED, SearchError, web_search
 
@@ -163,6 +164,8 @@ def run_research(topic: str, state: dict):
 
 def explain_error(error: Exception) -> str:
     """A short message for people, without internal details."""
+    if isinstance(error, ModelConfigurationError):
+        return str(error)
     if isinstance(error, SearchError):
         return f"{error} No report was written, because it would have no sources."
     if isinstance(error, EmptyReplyError):
