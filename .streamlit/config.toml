@@ -1,9 +1,16 @@
 [theme]
-base = "dark"
-primaryColor = "#ff8c32"
-backgroundColor = "#0a0a0f"
-secondaryBackgroundColor = "#16161d"
-textColor = "#e8e4dc"
+base = "light"
+primaryColor = "#9a3b16"
+backgroundColor = "#fbfaf7"
+secondaryBackgroundColor = "#f1ece4"
+textColor = "#242823"
+borderColor = "#d6ccbf"
+showWidgetBorder = true
+baseRadius = "0.65rem"
+paddingTop = "3rem"
+
+[client]
+toolbarMode = "viewer"
 
 [browser]
 gatherUsageStats = false
