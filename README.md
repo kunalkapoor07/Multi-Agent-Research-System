@@ -102,7 +102,7 @@ Put these in `.env` locally, or under **Environment Variables** on Vercel. Never
 | `RESEARCH_INPUT_USD_PER_MILLION` and `RESEARCH_OUTPUT_USD_PER_MILLION` | No | Set both to estimate model costs in the dashboard |
 | `ACCESS_CODE` | No | Visitors must enter this code before they can run research |
 
-The dashboard shows provider-reported input and output tokens for the current research run. Cost estimates use the configured rates and omit Tavily fees, cache discounts, and other provider billing adjustments.
+The dashboard shows provider-reported input and output tokens and model names for the current research run. If one model reports usage, the cost estimate uses the configured rates and omits Tavily fees, cache discounts, and other billing adjustments. If several models report usage, token totals remain visible and the estimate is withheld.
 
 ## Deploy to Vercel
 
