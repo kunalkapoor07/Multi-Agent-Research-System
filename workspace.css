@@ -1,0 +1,181 @@
+:root {
+    --rm-surface: #101927;
+    --rm-surface-raised: #152234;
+    --rm-border: #2a3a50;
+    --rm-text: #eff5ff;
+    --rm-muted: #a9b9cf;
+    --rm-accent: #79f0d0;
+}
+
+/* Streamlit controls the outer page width. Keep it readable on ultrawide displays. */
+[data-testid="stMainBlockContainer"] {
+    max-width: 1280px;
+    padding: 4.25rem clamp(1rem, 3vw, 2.75rem) 4rem;
+}
+
+[data-testid="stHeader"] { background: #080d16; }
+
+.rm-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--rm-text);
+    font-size: 1.12rem;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+}
+
+.rm-mark {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    border-radius: 0.72rem;
+    border: 1px solid #377c76;
+    background: linear-gradient(140deg, #214e52, #112832);
+    color: var(--rm-accent);
+    font-size: 1.18rem;
+    box-shadow: inset 0 1px 0 #89f7d51a;
+}
+
+.rm-hero {
+    position: relative;
+    display: grid;
+    isolation: isolate;
+    min-height: 14rem;
+    align-items: center;
+    overflow: hidden;
+    padding: clamp(1.35rem, 4vw, 2.65rem);
+    border: 1px solid #30495e;
+    border-radius: 1.3rem;
+    background:
+        radial-gradient(ellipse at 92% 18%, #163e45 0%, transparent 58%),
+        linear-gradient(120deg, #182538, #111b29 66%);
+    box-shadow: inset 0 1px 0 #e1f0ff0c;
+}
+
+.rm-hero h1 {
+    max-width: 17ch;
+    margin: 0;
+    padding: 0;
+    color: var(--rm-text);
+    font-size: clamp(2.25rem, 5vw, 3.6rem);
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+}
+
+.rm-hero p {
+    max-width: 36ch;
+    margin: 0.9rem 0 0;
+    color: var(--rm-muted);
+    font-size: clamp(1rem, 2vw, 1.15rem);
+    line-height: 1.5;
+}
+
+.rm-orbits {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 55%;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 67% 51%, #78f0d644 0%, transparent 38%),
+        repeating-linear-gradient(0deg, transparent 0 27px, #92f2d815 27px 28px),
+        repeating-linear-gradient(90deg, transparent 0 27px, #92f2d815 27px 28px);
+    mask-image: linear-gradient(90deg, transparent, #000 40%);
+}
+
+.rm-orbit {
+    position: absolute;
+    top: 50%;
+    left: 67%;
+    width: 13rem;
+    aspect-ratio: 1;
+    border: 1px solid #6dd6c07a;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 1.9rem #70e2c713, 0 0 0 3.8rem #70e2c70a;
+}
+
+.rm-orbit::before, .rm-orbit::after {
+    position: absolute;
+    content: "";
+    border-radius: 50%;
+}
+
+.rm-orbit::before {
+    inset: 21%;
+    border: 1px dashed #8df6dd8c;
+}
+
+.rm-orbit::after {
+    inset: 47%;
+    background: #a7ffe8;
+    box-shadow: 0 0 2rem #74f5d2;
+}
+
+.st-key-rm_question_card, .st-key-rm_progress_card,
+.st-key-rm_access, .st-key-rm_report_body {
+    padding: clamp(0.95rem, 2.2vw, 1.45rem);
+    border: 1px solid var(--rm-border);
+    border-radius: 1rem;
+    background: var(--rm-surface);
+    box-shadow: 0 12px 32px #0002, inset 0 1px 0 #dceeff0a;
+}
+
+.st-key-rm_question_card h2, .st-key-rm_progress_card h3 {
+    font-size: 1.32rem;
+    letter-spacing: -0.02em;
+}
+
+.st-key-topic_input input { min-height: 2.8rem; }
+
+.st-key-run_research_button button {
+    min-height: 2.65rem;
+    background: #79f0d0;
+    border-color: #79f0d0;
+    color: #09221d;
+    font-weight: 700;
+}
+
+.st-key-run_research_button button:not(:disabled):hover {
+    background: #a0f7e0;
+    border-color: #a0f7e0;
+    color: #09221d;
+}
+
+.rm-step {
+    display: flex;
+    min-height: 2rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.38rem 0.6rem;
+    border: 1px solid var(--rm-border);
+    border-radius: 0.65rem;
+    background: #0d1521;
+    color: var(--rm-text);
+    font-size: 0.88rem;
+}
+
+.rm-step-label {
+    flex-shrink: 0;
+    color: var(--rm-muted);
+    font-size: 0.77rem;
+}
+
+.rm-step.running { border-color: #428575; background: #132c32; }
+.rm-step.running .rm-step-label, .rm-step.done .rm-step-label { color: #8af3d8; }
+.rm-step.failed { border-color: #9b535b; }
+.rm-step.failed .rm-step-label { color: #ffabb3; }
+
+.st-key-rm_report_body { max-width: 920px; }
+.st-key-rm_report_body h1 {
+    font-size: clamp(1.65rem, 3.5vw, 2.45rem);
+    letter-spacing: -0.035em;
+}
+
+@media (max-width: 620px) {
+    [data-testid="stMainBlockContainer"] { padding: 4rem 1rem 2rem; }
+    .rm-hero { min-height: 11rem; }
+    .rm-orbits { opacity: 0.42; }
+}
