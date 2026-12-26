@@ -49,7 +49,7 @@ def _as_code(url: str) -> str:
 
 
 def append_citation_audit(report: str, pages: list[dict]) -> str:
-    """Append provenance for unique external links in the report."""
+    """Track each distinct citation context, while counting unique source URLs."""
     read = {}
     for page in pages:
         if (key := _url_key(page["url"])) is not None:
@@ -58,24 +58,31 @@ def append_citation_audit(report: str, pages: list[dict]) -> str:
     unconfirmed = []
     excerpts = []
     seen = set()
+    contexts = set()
     for url, context in _link_contexts(report):
         key = _url_key(url)
         identity = key if key is not None else url
-        if identity in seen:
+        # A single paper can be cited for multiple different assertions. A URL
+        # match alone must never imply that each assertion is supported.
+        context_key = (identity, context)
+        if context_key in contexts:
             continue
+        contexts.add(context_key)
+        first_seen = identity not in seen
         seen.add(identity)
         if key in read:
-            confirmed += 1
+            confirmed += first_seen
             if len(excerpts) < MAX_CITATION_EXCERPTS:
                 passages = retrieve_passages(context, read[key])
                 if passages:
-                    excerpts.append((url, passages[0]["text"]))
-        else:
+                    excerpts.append((url, context, passages[0]["text"]))
+        elif first_seen:
             unconfirmed.append(url)
 
     lines = [
         "## Citation check",
         f"The reader retrieved text for {confirmed} of {len(seen)} unique HTTP(S) links in this report.",
+        f"The report contains {len(contexts)} distinct link contexts; the same source may appear in several claims.",
         "This check records which cited pages were read. Assess each source's reliability and whether it supports the claim.",
     ]
     if unconfirmed:
@@ -85,8 +92,9 @@ def append_citation_audit(report: str, pages: list[dict]) -> str:
     if excerpts:
         lines.extend([
             "**Retrieved excerpts for manual review**",
-            "Up to six excerpts are selected by word overlap with nearby report text. "
-            "An excerpt may support, contradict, or be unrelated to a claim.",
-            "\n".join(f"- {_as_code(url)} — {_as_code(excerpt)}" for url, excerpt in excerpts),
+            "Up to six distinct citation contexts are shown with excerpts selected by word overlap. "
+            "An excerpt may support, contradict, or be unrelated to a claim. This is not a factual verification score.",
+            "\n".join(f"- {_as_code(url)} — Report context: {_as_code(context[:500])} — Source excerpt: {_as_code(excerpt)}"
+                      for url, context, excerpt in excerpts),
         ])
     return report.rstrip() + "\n\n" + "\n\n".join(lines) + "\n"

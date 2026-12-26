@@ -96,6 +96,31 @@ class ResearchExecutionTests(unittest.TestCase):
                 )
         agents.planner_chain.invoke.assert_called_once_with({"topic": "topic"})
 
+    def test_critic_receives_source_evidence_and_failed_audit_is_retryable(self):
+        agents = MagicMock()
+        agents.critic_chain.stream.return_value = ["Score: 7/10"]
+        agents.revision_chain.stream.side_effect = lambda inputs: iter(["Final with evidence"])
+        state = {
+            "plan": ["topic"], "search": "sources", "search_results": "search result",
+            "reader": "reader summary", "pages": [{"url": "https://example.org/study", "text": "Measured outcome"}],
+            "draft": "draft",
+        }
+        with patch.dict(sys.modules, {"agents": agents}):
+            with patch("pipeline.append_citation_audit", side_effect=RuntimeError("audit failed")):
+                with self.assertRaisesRegex(RuntimeError, "audit failed"):
+                    list(run_research("topic", state))
+            self.assertNotIn("report", state)
+            self.assertIn("Measured outcome", agents.critic_chain.stream.call_args.args[0]["research"])
+            list(run_research("topic", state))
+            self.assertIn("Citation check", state["report"])
+        self.assertEqual(agents.critic_chain.stream.call_count, 1)
+        self.assertEqual(agents.revision_chain.stream.call_count, 2)
+
+    def test_completed_checkpoint_does_not_import_live_agents(self):
+        state = {"search": "sources", "reader": "notes", "draft": "draft", "critic": "review", "report": "finished"}
+        with patch.dict(sys.modules, {"agents": None}):
+            self.assertEqual(list(run_research("topic", state)), [])
+
 
 if __name__ == "__main__":
     unittest.main()

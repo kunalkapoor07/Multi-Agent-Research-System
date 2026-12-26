@@ -43,6 +43,15 @@ class CitationAuditTests(unittest.TestCase):
         self.assertIn("retrieved text for 0 of 1 unique HTTP(S) links", audited)
         self.assertIn("- ` https://example.org/study_(2025) `", audited)
 
+    def test_one_source_in_two_claim_contexts_keeps_both_for_review(self):
+        url = "https://example.org/study"
+        report = f"The trial measured water use [Study]({url}).\n\nThe trial measured costs [Study]({url})."
+        audit = append_citation_audit(report, [{"url": url, "text": "The trial measured water use and costs."}])
+        self.assertIn("retrieved text for 1 of 1", audit)
+        self.assertIn("2 distinct link contexts", audit)
+        self.assertEqual(audit.count("Report context:"), 2)
+        self.assertIn("not a factual verification score", audit)
+
 
 if __name__ == "__main__":
     unittest.main()
