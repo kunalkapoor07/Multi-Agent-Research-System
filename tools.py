@@ -16,6 +16,7 @@ load_dotenv()
 MAX_PAGE_CHARS = 15_000
 MAX_PAGE_BYTES = 3_000_000
 MAX_REDIRECTS = 5
+SEARCH_REQUEST_TIMEOUT_SECONDS = 15
 SCRAPE_FAILED = "Could not read this page"
 
 
@@ -34,7 +35,8 @@ def web_search(query: str) -> str:
         response = TavilyClient(api_key=api_key).search(
             query=query,
             search_depth="advanced",
-            max_results=5
+            max_results=5,
+            timeout=SEARCH_REQUEST_TIMEOUT_SECONDS,
         )
     except Exception as e:
         raise SearchError(f"The web search failed ({type(e).__name__}).") from e
