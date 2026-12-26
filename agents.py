@@ -73,6 +73,10 @@ report_format = """Structure the report as:
 - Conclusion
 - Sources (every source you used, as Markdown links: [title](URL))
 
+Use the exact URLs provided for the pages read when citing them. When only search snippets support
+a point, describe the evidence as preliminary. Prefer primary sources and indicate material
+limitations such as an unclear publication date, missing methodology or lack of independent corroboration.
+Connect each material claim to the source that supports it.
 Be detailed, factual and professional."""
 
 writer_prompt = ChatPromptTemplate.from_messages([
