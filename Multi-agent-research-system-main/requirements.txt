@@ -5,6 +5,7 @@ streamlit>=1.69,<2
 langchain>=1.0,<2
 langchain-core>=1.0,<2
 langchain-openai>=1.0,<2
+langchain-anthropic>=1.9.3,<2
 
 # Tavily search tool
 tavily-python>=0.5

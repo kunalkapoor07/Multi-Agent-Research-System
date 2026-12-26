@@ -1,5 +1,6 @@
+import os
+
 from langchain.agents import create_agent
-from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from tools import web_search , scrape_url 
@@ -8,7 +9,22 @@ from dotenv import load_dotenv
 load_dotenv()
 
 #model setup 
-llm = ChatOpenAI(model = "gpt-4o-mini",temperature=0)
+# Uses OpenAI when OPENAI_API_KEY is set, otherwise Claude (ANTHROPIC_API_KEY)
+if os.getenv("OPENAI_API_KEY"):
+    from langchain_openai import ChatOpenAI
+
+    llm = ChatOpenAI(model = "gpt-4o-mini",temperature=0)
+else:
+    from langchain_anthropic import ChatAnthropic
+
+    llm = ChatAnthropic(
+        model = os.getenv("ANTHROPIC_MODEL") or "claude-opus-5-6",
+        max_tokens = 16000,
+        effort = "medium",
+        # If a safety classifier declines a request, retry it on another Claude model
+        betas = ["server-side-fallback-2026-07-01"],
+        model_kwargs = {"fallbacks": "default"},
+    )
 
 
 #1st agent 

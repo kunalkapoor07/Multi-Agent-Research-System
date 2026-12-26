@@ -401,7 +401,11 @@ with col_pipeline:
 if run_btn:
     if not topic.strip():
         st.warning("Please enter a research topic first.")
-    elif missing_keys := [k for k in ("OPENAI_API_KEY", "TAVILY_API_KEY") if not os.getenv(k)]:
+    elif missing_keys := [
+        " or ".join(names)
+        for names in (("OPENAI_API_KEY", "ANTHROPIC_API_KEY"), ("TAVILY_API_KEY",))
+        if not any(os.getenv(name) for name in names)
+    ]:
         st.error(f"Research is not available yet. Missing settings: {', '.join(missing_keys)}.")
     else:
         st.session_state.results = {}
@@ -410,7 +414,7 @@ if run_btn:
         st.rerun()
 
 if st.session_state.running and not st.session_state.done:
-    # Imported here because agents.py needs OPENAI_API_KEY as soon as it loads
+    # Imported here because agents.py needs an API key as soon as it loads
     from agents import build_reader_agent, build_search_agent, writer_chain, critic_chain
 
     results = {}
@@ -422,7 +426,7 @@ if st.session_state.running and not st.session_state.done:
         sr = search_agent.invoke({
             "messages": [("user", f"Find recent, reliable and detailed information about: {topic_val}")]
         })
-        results["search"] = sr["messages"][-1].content
+        results["search"] = sr["messages"][-1].text
         st.session_state.results = dict(results)
     st.rerun() if False else None   # keep inline for now
 
@@ -436,7 +440,7 @@ if st.session_state.running and not st.session_state.done:
                 f"Search Results:\n{results['search'][:800]}"
             )]
         })
-        results["reader"] = rr["messages"][-1].content
+        results["reader"] = rr["messages"][-1].text
         st.session_state.results = dict(results)
 
     # ── Step 3: Writer ──
