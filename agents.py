@@ -4,7 +4,7 @@ from datetime import date
 from langchain.agents import create_agent
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from tools import web_search , scrape_url 
+from tools import scrape_url
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -32,17 +32,18 @@ def today() -> str:
     return date.today().strftime("%d %B %Y")
 
 
-#1st agent 
-def build_search_agent():
-    return create_agent(
-        model = llm,
-        tools= [web_search],
-        system_prompt = (
-            f"You are a research assistant. Today is {today()}. "
-            "Search the web for recent, reliable sources, with at most 3 searches. "
-            "Prefer original sources over blogs. Then summarize what you found, with the URL of every source."
-        )
-    )
+# Research planner
+planner_prompt = ChatPromptTemplate.from_messages([
+    (
+        "system",
+        "Today is {today}. Plan two or three distinct web searches that together answer the research topic. "
+        "Include the original topic's key terms in each query. Where relevant, seek primary sources, recent "
+        "evidence, or independent corroboration. Reply with one plain-text search query per line and nothing else.",
+    ),
+    ("human", "{topic}"),
+]).partial(today=lambda: today())
+
+planner_chain = planner_prompt | llm | StrOutputParser()
 
 #2nd agent 
 
