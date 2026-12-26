@@ -14,11 +14,11 @@
 
 </div>
 
-| Pick a topic | Watch each step live | Read the finished report |
-|---|---|---|
-| ![Start page with a topic box and example topics](docs/img/start.png) | ![The research plan and search are complete while the reader runs](docs/img/research-plan.jpg) | ![A finished report with synthetic findings and a critic score](docs/img/example-report.jpg) |
+| Start a research run | Explore a sample report |
+|---|---|
+| ![Research workspace with a question field and a live progress panel](docs/img/workspace.png) | ![An example report with evidence and draft review tabs, plus download controls](docs/img/workspace-example.png) |
 
-The workflow screenshots use synthetic research data.
+The example report uses fictional research data.
 
 ## How it works
 
@@ -43,6 +43,8 @@ A run usually takes 2 to 3 minutes.
 ## Features
 
 - **Live progress.** The step cards update as the agents work, and the report appears while it is written.
+- **Interactive example.** Open **Example report** to explore a fictional research run, inspect its evidence, and download the report without credentials or provider calls.
+- **Report workspace.** Use the evidence, draft review, and model usage views to inspect a run without interrupting the report.
 - **Partial search results.** The run can continue when at least one planned search returns sources. The search summary shows failed queries as a count.
 - **Try again.** After a failure, a run carries on from the step that failed. A failed search step reuses the query plan and any completed searches when it can.
 - **History and exports.** Reopen up to ten reports in the current browser session. Download them as Markdown or as a text PDF with a clickable source index.
