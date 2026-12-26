@@ -1,12 +1,13 @@
 [theme]
-base = "light"
-primaryColor = "#9a3b16"
-backgroundColor = "#fbfaf7"
-secondaryBackgroundColor = "#f1ece4"
-textColor = "#242823"
-borderColor = "#d6ccbf"
+base = "dark"
+primaryColor = "#60e3c3"
+backgroundColor = "#080d16"
+secondaryBackgroundColor = "#131d2b"
+textColor = "#e9eff9"
+linkColor = "#8aebd5"
+borderColor = "#2a3a50"
 showWidgetBorder = true
-baseRadius = "0.65rem"
+baseRadius = "0.8rem"
 paddingTop = "3rem"
 
 [client]

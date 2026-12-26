@@ -5,6 +5,7 @@ import time
 import traceback
 from datetime import datetime, timezone
 from html import escape
+from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -17,6 +18,7 @@ from sample_report import SAMPLE_TOPIC, example_results
 
 load_dotenv()
 st.set_page_config(page_title="ResearchMind", page_icon=":material/travel_explore:", layout="wide")
+st.html(Path(__file__).with_name("workspace.css"))
 
 for key, value in {
     "results": {}, "history": [], "running": False, "error": "", "failed_step": "",
@@ -32,12 +34,12 @@ def download_report(report: str, file_name: str):
     pdf_name = file_name.removesuffix(".md") + ".pdf"
     st.iframe(f"""
     <style>
-        :root {{ color-scheme: light dark; }}
+        :root {{ color-scheme: dark; }}
         body {{ margin: 0; display: flex; flex-wrap: wrap; gap: 0.45rem; }}
         a {{ display: inline-block; padding: 0.45rem 0.5rem;
-            border: 1px solid GrayText; border-radius: 0.5rem;
-            color: CanvasText; font: 0.9rem system-ui; text-decoration: none; }}
-        a:hover, a:focus-visible {{ text-decoration: underline; }}
+            border: 1px solid #405369; border-radius: 0.5rem;
+            background: #142032; color: #e9eff9; font: 0.9rem system-ui; text-decoration: none; }}
+        a:hover, a:focus-visible {{ border-color: #79f0d0; text-decoration: underline; }}
     </style>
     <a download="{escape(file_name, quote=True)}" href="data:text/markdown;charset=utf-8;base64,{data}">Download Markdown</a>
     <a download="{escape(pdf_name, quote=True)}" href="data:application/pdf;base64,{pdf_data}">Download PDF</a>
@@ -148,7 +150,8 @@ def show_report(results, topic):
     tabs = dict(zip(views, st.tabs(views, key="report_tabs")))
     with tabs["Report"]:
         download_report(final or results["draft"], report_file_name(topic))
-        st.markdown(final or results["draft"])
+        with st.container(key="rm_report_body"):
+            st.markdown(final or results["draft"])
     if "Evidence" in tabs:
         with tabs["Evidence"]:
             show_evidence(results)
@@ -162,34 +165,50 @@ def show_report(results, topic):
             show_usage(results)
 
 
-st.title("ResearchMind")
-st.caption("Research a question, inspect the evidence, and export your report.")
 access_code = os.getenv("ACCESS_CODE", "").strip()
 can_research = not access_code or st.session_state.unlocked
 pages = ["Research", "Example report"]
 if can_research:
     pages.append("History")
-view = st.segmented_control(
-    "Workspace", pages, default="Research", key="workspace_view",
-    label_visibility="collapsed", disabled=st.session_state.running,
-) or "Research"
+brand, navigation = st.columns([1, 1], gap="small", vertical_alignment="center")
+with brand:
+    st.html('<div class="rm-brand"><span class="rm-mark" aria-hidden="true">✦</span>ResearchMind</div>')
+with navigation:
+    with st.container(horizontal=True, horizontal_alignment="right"):
+        view = st.segmented_control(
+            "Workspace", pages, default="Research", key="workspace_view",
+            label_visibility="collapsed", disabled=st.session_state.running,
+        ) or "Research"
 
 if view == "Example report":
+    st.header("Example report")
     st.info("This offline example uses fictional sources and makes no API calls.")
     show_report(example_results(), SAMPLE_TOPIC)
     st.stop()
 
+if view == "Research":
+    st.html("""
+        <section class="rm-hero">
+            <div class="rm-orbits" aria-hidden="true"><div class="rm-orbit"></div></div>
+            <div>
+                <h1>Turn questions into cited reports.</h1>
+                <p>Run a structured search, inspect the sources, and export your findings.</p>
+            </div>
+        </section>
+    """)
+
 if not can_research:
-    st.header("Unlock live research")
-    st.write("Enter the workspace access code to start a live run. The example report is available without a code.")
-    with st.form("access"):
-        entered = st.text_input("Access Code", type="password")
-        if st.form_submit_button("Continue", type="primary"):
-            if hmac.compare_digest(entered.strip().encode(), access_code.encode()):
-                st.session_state.unlocked = True
-                st.rerun()
-            time.sleep(1)
-            st.error("That code is not right.")
+    with st.container(key="rm_access", width=580):
+        st.header("Unlock live research")
+        st.write("Enter the workspace access code. The example report is available without a code.")
+        with st.form("access", border=False):
+            entered = st.text_input("Access Code", type="password")
+            if st.form_submit_button("Continue", type="primary"):
+                if hmac.compare_digest(entered.strip().encode(), access_code.encode()):
+                    st.session_state.unlocked = True
+                    st.rerun()
+                time.sleep(1)
+                st.error("That code is not right.")
     st.stop()
 
 if view == "History":
@@ -219,14 +238,14 @@ if view == "History":
 
 running = st.session_state.running
 results = st.session_state.results
-main, progress_panel = st.columns([1.75, 1], gap="large")
+main, progress_panel = st.columns([1.65, 1], gap="medium")
 with main:
-    with st.container(border=True):
+    with st.container(key="rm_question_card"):
         st.header("Start a research run")
         st.session_state.setdefault("topic_input", st.session_state.topic_draft)
         st.text_input(
             "Research Topic", key="topic_input",
-            placeholder="What evidence supports heat pumps in cold climates?",
+            placeholder="How well do heat pumps work in cold climates?",
             max_chars=300, disabled=running, on_change=remember_question,
         )
         st.button(
@@ -246,7 +265,7 @@ with main:
             st.button("Try again", on_click=retry_research, help="Resume from the last completed step")
 
 with progress_panel:
-    with st.container(border=True):
+    with st.container(key="rm_progress_card"):
         st.subheader("Run progress")
         completed = set(results).intersection(STEPS)
         if "search" in completed:
@@ -256,14 +275,17 @@ with progress_panel:
 
 
 def show_step(step, state):
-    icon, label = {
-        "waiting": ("radio_button_unchecked", "Waiting"),
-        "running": ("pending", "In progress"),
-        "done": ("check_circle", "Complete"),
-        "failed": ("error", "Needs attention"),
+    label = {
+        "waiting": "Waiting",
+        "running": "In progress",
+        "done": "Complete",
+        "failed": "Needs attention",
     }[state]
     title, _ = STEPS[step]
-    cards[step].markdown(f":material/{icon}: **{title}** · {label}")
+    cards[step].html(
+        f'<div class="rm-step {state}"><strong>{escape(title)}</strong>'
+        f'<span class="rm-step-label">{label}</span></div>'
+    )
 
 
 for step in STEPS:
