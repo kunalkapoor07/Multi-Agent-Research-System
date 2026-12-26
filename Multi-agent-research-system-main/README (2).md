@@ -26,7 +26,7 @@ Multi-agent-research-system-main/
 ## Requirements
 
 - Python 3.10+
-- OpenAI API key
+- OpenAI API key or Anthropic API key
 - Tavily API key ([tavily.com](https://tavily.com))
 
 ## Setup
@@ -48,7 +48,7 @@ Multi-agent-research-system-main/
 
    Create a `.env` file in the project root:
    ```env
-   OPENAI_API_KEY=your_openai_api_key_here
+   OPENAI_API_KEY=your_openai_api_key_here   # or ANTHROPIC_API_KEY=...
    TAVILY_API_KEY=your_tavily_api_key_here
    ```
 
@@ -75,13 +75,13 @@ Opens a browser dashboard where you can:
 
 ## Deploy to Vercel
 
-`asgi.py` serves the Streamlit app on Vercel. In the Vercel project, set **Root Directory** to `Multi-agent-research-system-main` and add `OPENAI_API_KEY` and `TAVILY_API_KEY` under **Environment Variables**.
+`asgi.py` serves the Streamlit app on Vercel. In the Vercel project, set **Root Directory** to `Multi-agent-research-system-main` and add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, and `TAVILY_API_KEY` under **Environment Variables**.
 
 On the Hobby plan a connection lasts at most 5 minutes. After that the page reconnects and may lose the current report, so download it when it is ready.
 
 ## Notes
 
-- Default LLM: `gpt-4o-mini` (set in `agents.py`, `temperature=0`)
+- Default LLM: `gpt-4o-mini` when `OPENAI_API_KEY` is set, otherwise `claude-opus-5-6` (set `ANTHROPIC_MODEL` to use another Claude model)
 - `scrape_url` truncates page text to the first 3000 characters
 - The reader agent is only given the first 800 characters of search results as context when picking a URL to scrape
 - Make sure `.env` is present locally — it's excluded from version control via `.gitignore`
