@@ -6,6 +6,8 @@ import traceback
 
 import streamlit as st
 from dotenv import load_dotenv
+from langchain_core.callbacks import get_usage_metadata_callback
+from model_config import ModelConfigurationError, estimated_cost, research_provider
 
 from pipeline import STEPS, explain_error, report_file_name, run_research, score_of
 
@@ -389,7 +391,12 @@ def start_research(topic: str | None = None):
     ]:
         st.session_state.error = f"Research is not available yet. Missing settings: {', '.join(missing_keys)}."
     else:
-        st.session_state.running = True
+        try:
+            research_provider()
+        except ModelConfigurationError as error:
+            st.session_state.error = str(error)
+        else:
+            st.session_state.running = True
 
 
 def retry_research():
@@ -445,19 +452,25 @@ if running:
     with st.container(key="live_panel"):
         live = st.empty()
     current, last_update = None, 0.0
-    try:
-        for step, status, text in run_research(st.session_state.topic, results):
-            if status == "text":
-                if step in ("draft", "report") and time.monotonic() - last_update > 0.3:
-                    live.markdown(text)
-                    last_update = time.monotonic()
-                continue
-            show_card(step, status)
-            current = step
-    except Exception as e:
-        traceback.print_exc()   # details go to the server log, not the page
-        st.session_state.failed_step = current or ""
-        st.session_state.error = explain_error(e)
+    with get_usage_metadata_callback() as usage:
+        try:
+            for step, status, text in run_research(st.session_state.topic, results):
+                if status == "text":
+                    if step in ("draft", "report") and time.monotonic() - last_update > 0.3:
+                        live.markdown(text)
+                        last_update = time.monotonic()
+                    continue
+                show_card(step, status)
+                current = step
+        except Exception as e:
+            traceback.print_exc()   # details go to the server log, not the page
+            st.session_state.failed_step = current or ""
+            st.session_state.error = explain_error(e)
+    if usage.usage_metadata:
+        totals = results.setdefault("token_usage", {"input_tokens": 0, "output_tokens": 0})
+        for model_usage in usage.usage_metadata.values():
+            for token_type in totals:
+                totals[token_type] += model_usage.get(token_type, 0)
     st.session_state.running = False
     st.rerun()
 
@@ -471,6 +484,15 @@ if st.session_state.error:
 
 # ── Results display ───────────────────────────────────────────────────────────
 report = results.get("report") or results.get("draft")
+
+if totals := results.get("token_usage"):
+    with st.expander("Model usage"):
+        first, second = st.columns(2)
+        first.metric("Input tokens", f"{totals['input_tokens']:,}")
+        second.metric("Output tokens", f"{totals['output_tokens']:,}")
+        if (cost := estimated_cost(**totals)) is not None:
+            st.caption(f"Estimated model cost · ${cost:,.6f} USD")
+        st.caption("Usage includes tokens reported by the model provider. Estimates exclude search charges and billing adjustments.")
 
 if report:
     st.markdown('<div class="divider"></div>', unsafe_allow_html=True)

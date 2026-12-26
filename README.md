@@ -84,9 +84,12 @@ Put these in `.env` locally, or under **Environment Variables** on Vercel. Never
 | `TAVILY_API_KEY` | Yes | Web search |
 | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | One of them | The AI model. OpenAI is used when both are set |
 | `ANTHROPIC_MODEL` | No | Another Claude model. The default is `claude-opus-5-6` |
+| `OPENAI_MODEL` | No | Another OpenAI model. The default is `gpt-4o-mini` |
+| `RESEARCH_PROVIDER` | No | Choose `openai` or `anthropic` for this deployment. The selected provider needs its own API key |
+| `RESEARCH_INPUT_USD_PER_MILLION` and `RESEARCH_OUTPUT_USD_PER_MILLION` | No | Set both to estimate model costs in the dashboard |
 | `ACCESS_CODE` | No | Visitors must enter this code before they can run research |
 
-With an OpenAI key the app uses `gpt-4o-mini`.
+The dashboard shows provider-reported input and output tokens for the current research run. Cost estimates use the configured rates and omit Tavily fees, cache discounts, and other provider billing adjustments.
 
 ## Deploy to Vercel
 
