@@ -138,7 +138,7 @@ def run_research(topic: str, state: dict):
     if "reader" not in state:
         yield "reader", "running", ""
         notes, messages = _run_agent(
-            build_reader_agent(),
+            build_reader_agent(state["search_results"]),
             f"Topic: {topic}\n\nSearch Results:\n{state['search_results']}"
         )
         state["pages"] = _pages_read(messages)

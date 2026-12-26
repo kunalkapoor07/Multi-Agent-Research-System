@@ -41,12 +41,16 @@ def web_search(query: str) -> str:
     except Exception as e:
         raise SearchError(f"The web search failed ({type(e).__name__}).") from e
 
-    results = [
-        f"Title: {result.get('title', '')}\n"
-        f"URL: {result.get('url', '')}\n"
-        f"Content: {result.get('content', '')}"
-        for result in response.get("results", [])
-    ]
+    # Keep untrusted snippets on their own lines so they cannot manufacture a
+    # fake URL record that the source reader might treat as a search result.
+    results = []
+    for result in response.get("results", [])[:5]:
+        url = result.get("url", "")
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")) or any(c.isspace() for c in url):
+            continue
+        title = " ".join(str(result.get("title", "")).split())[:400]
+        content = " ".join(str(result.get("content", "")).split())[:1800]
+        results.append(f"Title: {title}\nURL: {url}\nContent: {content}")
     return "\n\n---\n\n".join(results) or "No results found."
 
 
