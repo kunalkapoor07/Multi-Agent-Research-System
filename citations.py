@@ -3,9 +3,11 @@
 from urllib.parse import urlsplit
 
 from markdown_it import MarkdownIt
+from retrieval import retrieve_passages
 
 
 _markdown = MarkdownIt("commonmark")
+MAX_CITATION_EXCERPTS = 6
 
 
 def _url_key(url: str) -> tuple | None:
@@ -22,13 +24,20 @@ def _url_key(url: str) -> tuple | None:
         return None
 
 
-def _report_links(report: str):
+def _link_contexts(report: str):
     for token in _markdown.parse(report):
-        for child in token.children or ():
+        children = token.children or ()
+        context = " ".join(child.content for child in children if child.type == "text")
+        for child in children:
             if child.type == "link_open":
                 url = child.attrGet("href")
                 if url and url.lower().startswith(("http://", "https://")):
-                    yield url
+                    yield url, context
+
+
+def _report_links(report: str):
+    for url, _ in _link_contexts(report):
+        yield url
 
 
 def _as_code(url: str) -> str:
@@ -41,11 +50,15 @@ def _as_code(url: str) -> str:
 
 def append_citation_audit(report: str, pages: list[dict]) -> str:
     """Append provenance for unique external links in the report."""
-    read = {_url_key(page["url"]) for page in pages} - {None}
+    read = {}
+    for page in pages:
+        if (key := _url_key(page["url"])) is not None:
+            read.setdefault(key, []).append(page)
     confirmed = 0
     unconfirmed = []
+    excerpts = []
     seen = set()
-    for url in _report_links(report):
+    for url, context in _link_contexts(report):
         key = _url_key(url)
         identity = key if key is not None else url
         if identity in seen:
@@ -53,6 +66,10 @@ def append_citation_audit(report: str, pages: list[dict]) -> str:
         seen.add(identity)
         if key in read:
             confirmed += 1
+            if len(excerpts) < MAX_CITATION_EXCERPTS:
+                passages = retrieve_passages(context, read[key])
+                if passages:
+                    excerpts.append((url, passages[0]["text"]))
         else:
             unconfirmed.append(url)
 
@@ -65,4 +82,11 @@ def append_citation_audit(report: str, pages: list[dict]) -> str:
         lines.extend(["**Links without a confirmed page read**", "\n".join(
             f"- {_as_code(url)}" for url in unconfirmed
         )])
+    if excerpts:
+        lines.extend([
+            "**Retrieved excerpts for manual review**",
+            "Up to six excerpts are selected by word overlap with nearby report text. "
+            "An excerpt may support, contradict, or be unrelated to a claim.",
+            "\n".join(f"- {_as_code(url)} — {_as_code(excerpt)}" for url, excerpt in excerpts),
+        ])
     return report.rstrip() + "\n\n" + "\n\n".join(lines) + "\n"
