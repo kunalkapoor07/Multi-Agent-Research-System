@@ -73,3 +73,12 @@ class AppSmokeTests(unittest.TestCase):
             next(button for button in app.button if button.label == "Heat pumps in public libraries").click().run()
         run.assert_not_called()
         self.assertEqual(app.text_input(key="topic_input").value, "Heat pumps in public libraries")
+
+    def test_history_archive_controls_render_without_live_models(self):
+        with patch("pipeline.run_research") as run:
+            app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
+            app.session_state.workspace_view = "History"
+            app.run()
+            run.assert_not_called()
+            self.assertFalse(app.exception)
+            self.assertTrue(any("Save or restore history" == item.label for item in app.expander))

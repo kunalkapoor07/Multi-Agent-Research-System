@@ -11,6 +11,7 @@ import streamlit as st
 from dotenv import load_dotenv
 from langchain_core.callbacks import get_usage_metadata_callback
 
+from history_archive import MAX_ARCHIVE_BYTES, export_history, import_history, merge_history
 from model_config import ModelConfigurationError, estimated_cost, research_provider
 from pipeline import STEPS, explain_error, report_file_name, run_research, score_of
 from report_export import report_pdf
@@ -213,8 +214,27 @@ if not can_research:
 
 if view == "History":
     st.header("Research history")
-    st.caption("Up to 10 completed reports stay available while this browser session is connected.")
+    st.caption("Up to 10 completed reports stay available while this browser session is connected. Download an archive and restore it in another session to keep a private copy.")
     history = st.session_state.history
+    with st.expander("Save or restore history", expanded=not history):
+        st.caption("Archives include private research topics and report text. Store them securely and only restore files you trust to a trusted deployment: restoration uploads the file into this app session. It does not run AI or web searches.")
+        if history:
+            try:
+                archive_data = base64.b64encode(export_history(history)).decode("ascii")
+                st.iframe(f'''<a download="researchmind.history.json" href="data:application/json;base64,{archive_data}" style="font: 0.95rem system-ui; color:#79f0d0">Download history archive (JSON)</a>''', height=36, alt="Download history archive")
+            except ValueError as error:
+                st.warning(str(error))
+        upload = st.file_uploader("Restore a history archive", type=["json"], max_upload_size=4, key="history_archive")
+        if upload is not None and st.button("Restore reports", key="restore_history"):
+            try:
+                if upload.size > MAX_ARCHIVE_BYTES:
+                    raise ValueError("Archive exceeds the 4 MiB limit.")
+                restored = import_history(upload.getvalue())
+                history[:] = merge_history(history, restored)
+                st.session_state.pop("history_selection", None)
+                st.success(f"History restored. {len(history)} distinct reports available; current-session reports retained first.")
+            except ValueError as error:
+                st.error(str(error))
     if not history:
         st.info("Completed live reports will appear here.")
         st.button("Start research", on_click=change_view, args=("Research",))
