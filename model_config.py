@@ -11,7 +11,7 @@ class ModelConfigurationError(ValueError):
 def research_provider() -> str:
     provider = os.getenv("RESEARCH_PROVIDER", "").strip().lower()
     if not provider:
-        provider = "openai" if os.getenv("OPENAI_API_KEY") else "anthropic"
+        provider = "openai" if os.getenv("OPENAI_API_KEY", "").strip() else "anthropic"
     if provider not in {"openai", "anthropic"}:
         raise ModelConfigurationError("Set RESEARCH_PROVIDER to openai or anthropic.")
     key = f"{provider.upper()}_API_KEY"
