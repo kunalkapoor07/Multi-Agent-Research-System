@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from tools import SCRAPE_FAILED, SearchError
+from model_config import ModelConfigurationError
 
 STEPS = {
     "search": ("Search Agent", "Gathers recent web information"),
@@ -111,6 +112,8 @@ def run_research(topic: str, state: dict):
 
 def explain_error(error: Exception) -> str:
     """A short message for people, without internal details."""
+    if isinstance(error, ModelConfigurationError):
+        return str(error)
     if isinstance(error, SearchError):
         return f"{error} No report was written, because it would have no sources."
     if isinstance(error, EmptyReplyError):
