@@ -4,6 +4,8 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from citations import append_citation_audit
+from retrieval import retrieve_passages
 from tools import SCRAPE_FAILED, SearchError, web_search
 
 MAX_SEARCH_QUERIES = 3
@@ -86,13 +88,14 @@ def _pages_read(messages: list) -> list[dict]:
     ]
 
 
-def _research_text(state: dict) -> str:
-    pages = "\n\n".join(f"PAGE: {page['url']}\n{page['text']}" for page in state["pages"])
+def _research_text(topic: str, state: dict) -> str:
+    passages = retrieve_passages(topic, state["pages"])
+    excerpts = "\n\n".join(f"PAGE: {passage['url']}\n{passage['text']}" for passage in passages)
     return (
         f"SEARCH SUMMARY:\n{state['search']}\n\n"
         f"SEARCH RESULTS:\n{state['search_results']}\n\n"
         f"READER'S NOTES:\n{state['reader']}\n\n"
-        f"FULL TEXT OF PAGES READ:\n{pages or 'No page could be read.'}"
+        f"RELEVANT EXCERPTS FROM PAGES READ:\n{excerpts or 'No page excerpts are available.'}"
     )
 
 
@@ -137,7 +140,7 @@ def run_research(topic: str, state: dict):
         state["reader"] = notes
         yield "reader", "done", ""
 
-    inputs = {"topic": topic, "research": _research_text(state)}
+    inputs = {"topic": topic, "research": _research_text(topic, state)}
 
     if "draft" not in state:
         yield "draft", "running", ""
@@ -154,6 +157,7 @@ def run_research(topic: str, state: dict):
         yield from _stream(
             "report", revision_chain, {**inputs, "report": state["draft"], "feedback": state["critic"]}, state
         )
+        state["report"] = append_citation_audit(state["report"], state["pages"])
         yield "report", "done", ""
 
 
