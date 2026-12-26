@@ -35,7 +35,7 @@ flowchart LR
 | **2. Web Search** | Sends the queries to Tavily concurrently and shows the plan and result count in the search summary |
 | **3. Reader Agent** | Chooses relevant pages and takes notes |
 | **4. Writer Chain** | Drafts a structured report from topic-ranked passages and their original source URLs |
-| **5. Critic Chain** | Scores the draft out of 10 and lists what to improve |
+| **5. Critic Chain** | Reviews the draft against gathered evidence, identifying claims needing support and possible contradictions |
 | **6. Final Revision** | Rewrites the draft and checks which citation links match pages the reader opened |
 
 A run usually takes 2 to 3 minutes.
@@ -48,7 +48,8 @@ A run usually takes 2 to 3 minutes.
 - **Partial search results.** The run can continue when at least one planned search returns sources. The search summary shows failed queries as a count.
 - **Try again.** After a failure, a run carries on from the step that failed. A failed search step reuses the query plan and any completed searches when it can.
 - **History and exports.** Reopen up to ten reports in the current browser session. Download them as Markdown or as a text PDF with a clickable source index.
-- **Citation checks.** See which citation URLs were confirmed by the reader. Check the cited pages to verify specific claims.
+- **Citation checks.** See which citation URLs were confirmed by the reader and inspect excerpts for distinct claim contexts, even when a source is cited more than once. This is provenance, not proof of factual correctness.
+- **Resumable CLI checkpoints.** Save local progress after completed stages, reopen a run after an interruption, and export a completed checkpoint without API credentials.
 - **OpenAI or Claude.** Use whichever API key you have.
 - **Optional access code.** Keep strangers from spending your API credits.
 - **Web app and command line.** Both use the same pipeline.
@@ -88,7 +89,13 @@ streamlit run app.py
 python pipeline.py "Recent quantum computing breakthroughs" --out report.md
 ```
 
-This prints the final report and the critic's review of the draft. Without a topic it asks for one, and without `--out` nothing is saved.
+This prints the final report and the critic's review of the draft. Without a topic it asks for one. To resume across terminal sessions, explicitly opt in to a local checkpoint:
+
+```bash
+python pipeline.py "Recent quantum computing breakthroughs" --checkpoint research.checkpoint.json --out report.md
+```
+
+Repeat the same command after an interruption, using the same topic and path. The checkpoint is atomically saved after complete stages and following handled failures; a hard stop mid-stage may require repeating that stage. A completed checkpoint can export its report without calling providers. Checkpoints contain research topics, retrieved page text and drafts—not provider credentials. Keep them private, do not use checkpoints from untrusted sources, and delete them when no longer needed. Without `--out` or `--checkpoint`, nothing is saved.
 
 ## Settings
 
@@ -120,6 +127,7 @@ Without `ACCESS_CODE`, anyone with the link can run research on your API credits
 |---|---|
 | `app.py` | Web app |
 | `pipeline.py` | Research stages, retry state and the command line |
+| `checkpoint.py` | Local JSON checkpoint validation and atomic persistence |
 | `agents.py` | The model, the agents and their prompts |
 | `tools.py` | Web search and page reading |
 | `asgi.py` | Entry point for Vercel |
@@ -128,7 +136,7 @@ Without `ACCESS_CODE`, anyone with the link can run research on your API credits
 
 ## Limits
 
-- Reports are written by AI and can be wrong. Check important facts in the linked sources.
+- Reports and critic feedback are AI-generated and can be wrong. Check important facts in the linked sources; neither the critic nor the lexical citation review is an independent factual-verification benchmark.
 - Report history is tied to the active browser session. Download a copy before you close the page.
 - The PDF's built-in fonts cover a limited range of characters. Download Markdown to preserve the complete Unicode text.
 - On Vercel's Hobby plan a connection lasts at most 5 minutes. After that the page reconnects and may lose the current report.

@@ -14,6 +14,8 @@ The synthetic fixture presents the same claim with five alternatives. One source
 | Retrieved source excerpt visible | 0/4 | 4/4 |
 | Unreadable source identified | 1/1 | 1/1 |
 
-The relationship labels come from the fixture author. The assertions check read provenance and whether users can inspect retrieved text. They do not score automated claim verification or source credibility. The excerpt picker uses word overlap with the report text. Users should read the underlying source and check the claim in context.
+The relationship labels come from the fixture author. The assertions check read provenance and whether users can inspect retrieved text. They do not score automated claim verification or source credibility. The excerpt picker uses word overlap with local Markdown contexts. Repeated citations in distinct paragraphs now retain separate review contexts; up to six excerpts are displayed. Multiple claims in a single paragraph may still share one context. Users should read the underlying source and check the claim in context.
+
+The critic now sees source excerpts alongside the draft, and is instructed to identify scope, timing, quantity, and contradiction issues. Its judgments are AI-generated, not independently validated. No live model accuracy or source-credibility score is asserted by these offline tests.
 
 A useful paired contribution would add independently labeled examples where two sources disagree, then compare annotations before adding them to the benchmark.

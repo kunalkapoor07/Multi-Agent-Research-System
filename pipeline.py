@@ -4,6 +4,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from checkpoint import load_checkpoint, save_checkpoint
 from citations import append_citation_audit
 from model_config import ModelConfigurationError
 from retrieval import retrieve_passages
@@ -117,6 +118,9 @@ def run_research(topic: str, state: dict):
     Yields (step, status, text). Status is "running", "text" (the text so far) or "done".
     After a failure, call it again with the same state to carry on from the failed step.
     """
+    # A completed checkpoint can be exported without any provider credentials.
+    if "report" in state and "critic" in state and all(key in state for key in ("search", "reader", "draft")):
+        return
     # Imported here because agents.py needs an API key as soon as it loads
     from agents import build_reader_agent, critic_chain, planner_chain, revision_chain, writer_chain
 
@@ -150,15 +154,17 @@ def run_research(topic: str, state: dict):
 
     if "critic" not in state:
         yield "critic", "running", ""
-        yield from _stream("critic", critic_chain, {"report": state["draft"]}, state)
+        yield from _stream("critic", critic_chain, {**inputs, "report": state["draft"]}, state)
         yield "critic", "done", ""
 
     if "report" not in state:
         yield "report", "running", ""
+        # A report is complete only after the citation audit succeeds.
+        revision = {}
         yield from _stream(
-            "report", revision_chain, {**inputs, "report": state["draft"], "feedback": state["critic"]}, state
+            "report", revision_chain, {**inputs, "report": state["draft"], "feedback": state["critic"]}, revision
         )
-        state["report"] = append_citation_audit(state["report"], state["pages"])
+        state["report"] = append_citation_audit(revision["report"], state["pages"])
         yield "report", "done", ""
 
 
@@ -198,6 +204,7 @@ def main():
     parser = argparse.ArgumentParser(description="Research a topic and write a report.")
     parser.add_argument("topic", nargs="?", help="what to research (asked for if left out)")
     parser.add_argument("--out", type=Path, help="save the report to this file")
+    parser.add_argument("--checkpoint", type=Path, help="opt-in local JSON state; resume the same topic on retry")
     args = parser.parse_args()
 
     topic = (args.topic if args.topic is not None else input("\n Enter a research topic : ")).strip()
@@ -205,12 +212,30 @@ def main():
         parser.error("the topic is empty")
 
     state = {}
+    if args.checkpoint:
+        if args.out and args.out.resolve() == args.checkpoint.resolve():
+            parser.error("--out and --checkpoint must be different files")
+        try:
+            if args.checkpoint.exists():
+                state = load_checkpoint(args.checkpoint, topic)
+            else:
+                save_checkpoint(args.checkpoint, topic, state)
+        except (OSError, ValueError) as error:
+            parser.error(f"Cannot open checkpoint: {error}")
     try:
         for step, status, _ in run_research(topic, state):
             if status == "running":
                 print(f"{STEPS[step][0]} is working ...", flush=True)
-    except Exception as e:
-        raise SystemExit(f"\n{explain_error(e)} ({type(e).__name__})")
+            elif status == "done" and args.checkpoint:
+                save_checkpoint(args.checkpoint, topic, state)
+    except (Exception, KeyboardInterrupt) as e:
+        if args.checkpoint:
+            try:
+                save_checkpoint(args.checkpoint, topic, state)
+            except (OSError, ValueError) as error:
+                print(f"Could not save checkpoint: {error}")
+        message = "Research interrupted." if isinstance(e, KeyboardInterrupt) else explain_error(e)
+        raise SystemExit(f"\n{message} ({type(e).__name__})")
 
     print(f"\n{state['report']}\n\n{'=' * 50}\nCritic's review of the draft\n\n{state['critic']}")
     if args.out:
