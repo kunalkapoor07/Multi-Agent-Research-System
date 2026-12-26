@@ -73,6 +73,12 @@ Opens a browser dashboard where you can:
 - Download the report as a `.md` file
 - View raw Search/Reader agent output in collapsible panels
 
+## Deploy to Vercel
+
+`asgi.py` serves the Streamlit app on Vercel. In the Vercel project, set **Root Directory** to `Multi-agent-research-system-main` and add `OPENAI_API_KEY` and `TAVILY_API_KEY` under **Environment Variables**.
+
+On the Hobby plan a connection lasts at most 5 minutes. After that the page reconnects and may lose the current report, so download it when it is ready.
+
 ## Notes
 
 - Default LLM: `gpt-4o-mini` (set in `agents.py`, `temperature=0`)
