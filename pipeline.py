@@ -3,6 +3,7 @@ import argparse
 import re
 from pathlib import Path
 
+from citations import append_citation_audit
 from tools import SCRAPE_FAILED, SearchError
 
 STEPS = {
@@ -106,6 +107,7 @@ def run_research(topic: str, state: dict):
         yield from _stream(
             "report", revision_chain, {**inputs, "report": state["draft"], "feedback": state["critic"]}, state
         )
+        state["report"] = append_citation_audit(state["report"], state["pages"])
         yield "report", "done", ""
 
 
