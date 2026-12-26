@@ -3,6 +3,7 @@ import hmac
 import os
 import time
 import traceback
+from datetime import datetime, timezone
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -342,7 +343,7 @@ def download_report(report: str, file_name: str):
 
 
 # ── Session state init ────────────────────────────────────────────────────────
-for key, value in {"results": {}, "running": False, "error": "", "failed_step": "", "topic": "", "unlocked": False}.items():
+for key, value in {"results": {}, "history": [], "running": False, "error": "", "failed_step": "", "topic": "", "unlocked": False}.items():
     st.session_state.setdefault(key, value)
 
 
@@ -394,7 +395,7 @@ def start_research(topic: str | None = None):
         try:
             research_provider()
         except ModelConfigurationError as error:
-            st.session_state.error = str(error)
+            st.session_state.error = f"Research is not available yet. {error}"
         else:
             st.session_state.running = True
 
@@ -402,6 +403,17 @@ def start_research(topic: str | None = None):
 def retry_research():
     st.session_state.error = st.session_state.failed_step = ""
     st.session_state.running = True
+
+
+def remember_report():
+    history = st.session_state.history
+    history.insert(0, {
+        "topic": st.session_state.topic,
+        "finished": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "report": st.session_state.results["report"],
+    })
+    del history[10:]
+    st.session_state.pop("history_selection", None)
 
 
 # ── Layout: input left, pipeline right ───────────────────────────────────────
@@ -466,6 +478,8 @@ if running:
             traceback.print_exc()   # details go to the server log, not the page
             st.session_state.failed_step = current or ""
             st.session_state.error = explain_error(e)
+        else:
+            remember_report()
     if usage.usage_metadata:
         totals = results.setdefault("token_usage", {"input_tokens": 0, "output_tokens": 0})
         for model_usage in usage.usage_metadata.values():
@@ -520,6 +534,28 @@ if "reader" in results:
         st.markdown(results["reader"])
         for page in results["pages"]:
             st.text(f"{page['url']}\n\n{page['text'][:2000]}")
+
+with st.expander("Research history"):
+    st.caption("The last 10 completed reports stay available while this browser session is connected.")
+    history = st.session_state.history
+    if history:
+        if st.button("Clear history"):
+            history.clear()
+            st.session_state.pop("history_selection", None)
+            st.rerun()
+        selection = st.selectbox(
+            "Completed report",
+            range(len(history)),
+            format_func=lambda index: f"{history[index]['topic']} · {history[index]['finished']}",
+            index=None,
+            key="history_selection",
+        )
+        if selection is not None:
+            saved = history[selection]
+            st.markdown(saved["report"])
+            download_report(saved["report"], report_file_name(saved["topic"]))
+    else:
+        st.write("Completed reports will appear here.")
 
 
 # ── Footer ────────────────────────────────────────────────────────────────────
