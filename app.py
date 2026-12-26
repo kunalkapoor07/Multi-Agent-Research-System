@@ -489,6 +489,7 @@ if running:
             remember_report()
     if usage.usage_metadata:
         totals = results.setdefault("token_usage", {"input_tokens": 0, "output_tokens": 0})
+        results.setdefault("reported_models", set()).update(usage.usage_metadata)
         for model_usage in usage.usage_metadata.values():
             for token_type in totals:
                 totals[token_type] += model_usage.get(token_type, 0)
@@ -511,7 +512,12 @@ if totals := results.get("token_usage"):
         first, second = st.columns(2)
         first.metric("Input tokens", f"{totals['input_tokens']:,}")
         second.metric("Output tokens", f"{totals['output_tokens']:,}")
-        if (cost := estimated_cost(**totals)) is not None:
+        reported_models = results.get("reported_models", ())
+        if reported_models:
+            st.caption(f"Reported models · {', '.join(sorted(reported_models))}")
+        if len(reported_models) > 1:
+            st.caption("Cost estimate unavailable because multiple models reported usage and only one price is configured per token type.")
+        elif (cost := estimated_cost(**totals)) is not None:
             st.caption(f"Estimated model cost · ${cost:,.6f} USD")
         st.caption("Usage includes tokens reported by the model provider. Estimates exclude search charges and billing adjustments.")
 
