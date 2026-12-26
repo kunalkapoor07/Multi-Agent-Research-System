@@ -6,15 +6,20 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from tools import scrape_url
 from dotenv import load_dotenv
+from model_config import research_provider
 
 load_dotenv()
 
 #model setup 
 # Uses OpenAI when OPENAI_API_KEY is set, otherwise Claude (ANTHROPIC_API_KEY)
-if os.getenv("OPENAI_API_KEY"):
+if research_provider() == "openai":
     from langchain_openai import ChatOpenAI
 
-    llm = ChatOpenAI(model = "gpt-4o-mini",temperature=0)
+    llm = ChatOpenAI(
+        model=os.getenv("OPENAI_MODEL", "").strip() or "gpt-4o-mini",
+        temperature=0,
+        stream_usage=True,
+    )
 else:
     from langchain_anthropic import ChatAnthropic
 
