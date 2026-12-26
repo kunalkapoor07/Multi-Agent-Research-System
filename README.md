@@ -5,7 +5,7 @@
 **Give it a topic. AI agents search the web, read the best pages, write a report, review it and improve it.**
 
 [![Live demo](https://img.shields.io/badge/Live_demo-researchmind-ff8c32)](https://researchmind-gilt.vercel.app)
-![Python 3.10+](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.69-FF4B4B?logo=streamlit&logoColor=white)
 ![LangChain](https://img.shields.io/badge/LangChain-1.x-1C3C3C?logo=langchain&logoColor=white)
 
@@ -48,18 +48,26 @@ A run usually takes 2 to 3 minutes.
 
 ## Run it
 
-You need Python 3.10 or newer, a [Tavily](https://tavily.com) API key, and an [OpenAI](https://platform.openai.com) or [Anthropic](https://platform.claude.com) API key.
+You need Python 3.11 or newer, a [Tavily](https://tavily.com) API key, and an [OpenAI](https://platform.openai.com) or [Anthropic](https://platform.claude.com) API key.
 
 ```bash
 git clone https://github.com/kunalkapoor07/Multi-Agent-Research-System.git
 cd Multi-Agent-Research-System
 
 python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-
-cp .env.example .env            # then add your keys to .env
+venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env
 ```
+
+On Windows PowerShell, run the following after cloning and entering the repository.
+
+```powershell
+py -3 -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Add your keys to `.env`. The examples below use an activated environment. Run `source venv/bin/activate` on macOS or Linux, or `.\venv\Scripts\Activate.ps1` in PowerShell. You can also use the environment’s Python directly with `-m streamlit run app.py` or `pipeline.py`.
 
 **Web app**
 
