@@ -1,75 +1,167 @@
-from agents import build_reader_agent , build_search_agent , writer_chain , critic_chain
+"""The research pipeline, shared by the web app (app.py) and the command line."""
+import argparse
+import re
+from pathlib import Path
 
-def run_research_pipeline(topic : str) -> dict:
+from tools import SCRAPE_FAILED, SearchError
 
-    state = {}
+STEPS = {
+    "search": ("Search Agent", "Gathers recent web information"),
+    "reader": ("Reader Agent", "Reads the most relevant pages"),
+    "draft": ("Writer Chain", "Drafts the full research report"),
+    "critic": ("Critic Chain", "Reviews & scores the draft"),
+    "report": ("Final Revision", "Improves the report from the review"),
+}
 
-    #search agent working 
-    print("\n"+" ="*50)
-    print("step 1 - search agent is working ...")
-    print("="*50)
 
-    search_agent = build_search_agent()
-    search_result = search_agent.invoke({
-        "messages" : [("user", f"Find recent, reliable and detailed information about: {topic}")]
-    })
-    state["search_results"] = search_result['messages'][-1].text
+class EmptyReplyError(Exception):
+    """The model returned no text."""
 
-    print("\n search result ",state['search_results'])
 
-    #step 2 - reader agent 
-    print("\n"+" ="*50)
-    print("step 2 - Reader agent is scraping top resources ...")
-    print("="*50)
+def _run_agent(agent, prompt: str) -> tuple[str, list]:
+    messages = agent.invoke({"messages": [("user", prompt)]}, {"recursion_limit": 25})["messages"]
+    return messages[-1].text, messages
 
-    reader_agent = build_reader_agent()
-    reader_result = reader_agent.invoke({
-        "messages": [("user",
-            f"Based on the following search results about '{topic}', "
-            f"pick the most relevant URL and scrape it for deeper content.\n\n"
-            f"Search Results:\n{state['search_results'][:800]}"
-        )]
-    })
 
-    state['scraped_content'] = reader_result['messages'][-1].text
+def _pages_read(messages: list) -> list[dict]:
+    """The pages the reader opened successfully, with their original text."""
+    urls = {
+        call["id"]: call["args"].get("url", "")
+        for message in messages if message.type == "ai"
+        for call in message.tool_calls
+    }
+    return [
+        {"url": urls.get(message.tool_call_id, ""), "text": message.text}
+        for message in messages
+        if message.type == "tool" and message.status != "error" and not message.text.startswith(SCRAPE_FAILED)
+    ]
 
-    print("\nscraped content: \n", state['scraped_content'])
 
-    #step 3 - writer chain 
-
-    print("\n"+" ="*50)
-    print("step 3 - Writer is drafting the report ...")
-    print("="*50)
-
-    research_combined = (
-        f"SEARCH RESULTS : \n {state['search_results']} \n\n"
-        f"DETAILED SCRAPED CONTENT : \n {state['scraped_content']}"
+def _research_text(state: dict) -> str:
+    pages = "\n\n".join(f"PAGE: {page['url']}\n{page['text']}" for page in state["pages"])
+    return (
+        f"SEARCH SUMMARY:\n{state['search']}\n\n"
+        f"SEARCH RESULTS:\n{state['search_results']}\n\n"
+        f"READER'S NOTES:\n{state['reader']}\n\n"
+        f"FULL TEXT OF PAGES READ:\n{pages or 'No page could be read.'}"
     )
 
-    state["report"] = writer_chain.invoke({
-        "topic" : topic,
-        "research" : research_combined
-    })
 
-    print("\n Final Report\n",state['report'])
+def _stream(step: str, chain, inputs: dict, state: dict):
+    text = ""
+    for chunk in chain.stream(inputs):
+        text += chunk
+        if chunk:
+            yield step, "text", text
+    if not text.strip():
+        raise EmptyReplyError
+    state[step] = text
 
-    #critic report 
 
-    print("\n"+" ="*50)
-    print("step 4 - critic is reviewing the report ")
-    print("="*50)
+def run_research(topic: str, state: dict):
+    """Run every step that is not in `state` yet, and store each result there.
 
-    state["feedback"] = critic_chain.invoke({
-        "report":state['report']
-    })
+    Yields (step, status, text). Status is "running", "text" (the text so far) or "done".
+    After a failure, call it again with the same state to carry on from the failed step.
+    """
+    # Imported here because agents.py needs an API key as soon as it loads
+    from agents import build_reader_agent, build_search_agent, critic_chain, revision_chain, writer_chain
 
-    print("\n critic report \n", state['feedback'])
+    if "search" not in state:
+        yield "search", "running", ""
+        summary, messages = _run_agent(
+            build_search_agent(), f"Find recent, reliable and detailed information about: {topic}"
+        )
+        results = "\n\n---\n\n".join(m.text for m in messages if m.type == "tool" and m.status != "error")
+        if "URL: " not in results:
+            raise SearchError("The web search found nothing on this topic.")
+        state["search_results"] = results
+        state["search"] = summary
+        yield "search", "done", ""
 
-    return state
+    if "reader" not in state:
+        yield "reader", "running", ""
+        notes, messages = _run_agent(
+            build_reader_agent(),
+            f"Topic: {topic}\n\nSearch Results:\n{state['search_results']}"
+        )
+        state["pages"] = _pages_read(messages)
+        state["reader"] = notes
+        yield "reader", "done", ""
 
+    inputs = {"topic": topic, "research": _research_text(state)}
+
+    if "draft" not in state:
+        yield "draft", "running", ""
+        yield from _stream("draft", writer_chain, inputs, state)
+        yield "draft", "done", ""
+
+    if "critic" not in state:
+        yield "critic", "running", ""
+        yield from _stream("critic", critic_chain, {"report": state["draft"]}, state)
+        yield "critic", "done", ""
+
+    if "report" not in state:
+        yield "report", "running", ""
+        yield from _stream(
+            "report", revision_chain, {**inputs, "report": state["draft"], "feedback": state["critic"]}, state
+        )
+        yield "report", "done", ""
+
+
+def explain_error(error: Exception) -> str:
+    """A short message for people, without internal details."""
+    if isinstance(error, SearchError):
+        return f"{error} No report was written, because it would have no sources."
+    if isinstance(error, EmptyReplyError):
+        return "The AI model returned an empty reply."
+    status = getattr(error, "status_code", None)
+    if status in (401, 403):
+        return "The AI provider rejected the API key."
+    if status == 429:
+        return "The AI provider's rate or spending limit was reached. Wait a minute and try again."
+    if status == 400 and "credit" in str(error).lower():
+        return "The AI provider account is out of credit."
+    if status and status >= 500:
+        return "The AI provider is having problems right now."
+    if "timeout" in type(error).__name__.lower() or "connection" in type(error).__name__.lower():
+        return "The connection to the AI provider failed."
+    return "Something went wrong during the research."
+
+
+def score_of(feedback: str) -> str | None:
+    match = re.search(r"(\d+(?:\.\d+)?)\s*/\s*10\b", feedback)
+    return f"{match[1]}/10" if match else None
+
+
+def report_file_name(topic: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-")[:60].strip("-")
+    return f"{slug or 'research'}-report.md"
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Research a topic and write a report.")
+    parser.add_argument("topic", nargs="?", help="what to research (asked for if left out)")
+    parser.add_argument("--out", type=Path, help="save the report to this file")
+    args = parser.parse_args()
+
+    topic = (args.topic if args.topic is not None else input("\n Enter a research topic : ")).strip()
+    if not topic:
+        parser.error("the topic is empty")
+
+    state = {}
+    try:
+        for step, status, _ in run_research(topic, state):
+            if status == "running":
+                print(f"{STEPS[step][0]} is working ...", flush=True)
+    except Exception as e:
+        raise SystemExit(f"\n{explain_error(e)} ({type(e).__name__})")
+
+    print(f"\n{state['report']}\n\n{'=' * 50}\nCritic's review of the draft\n\n{state['critic']}")
+    if args.out:
+        args.out.write_text(state["report"], encoding="utf-8")
+        print(f"\nSaved to {args.out}")
 
 
 if __name__ == "__main__":
-    topic = input("\n Enter a research topic : ")
-    run_research_pipeline(topic)
-
+    main()
