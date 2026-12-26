@@ -54,3 +54,22 @@ class AppSmokeTests(unittest.TestCase):
 
         self.assertFalse(app.exception)
         self.assertEqual(app.text_input(key="topic_input").label, "Research Topic")
+
+    def test_example_renders_and_never_calls_the_research_pipeline(self):
+        with patch("pipeline.run_research") as run:
+            app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
+            next(button for button in app.button if button.label == "Explore an example report").click().run()
+
+        run.assert_not_called()
+        self.assertFalse(app.exception)
+        self.assertFalse(app.text_input)
+        self.assertEqual(app.session_state.history, [])
+        self.assertTrue(any("fictional sources" in item.value for item in app.info))
+        self.assertTrue(any("Retrieved excerpts for manual review" in item.value for item in app.markdown))
+
+    def test_topic_suggestion_prefills_without_starting_a_run(self):
+        with patch("pipeline.run_research") as run:
+            app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
+            next(button for button in app.button if button.label == "Heat pumps in public libraries").click().run()
+        run.assert_not_called()
+        self.assertEqual(app.text_input(key="topic_input").value, "Heat pumps in public libraries")
