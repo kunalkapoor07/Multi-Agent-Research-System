@@ -1,0 +1,18 @@
+# Web UI
+streamlit>=1.69,<2
+
+# LLM + agents
+langchain>=1.0,<2
+langchain-core>=1.0,<2
+langchain-openai>=1.0,<2
+langchain-anthropic>=1.9.3,<2
+
+# Tavily search tool
+tavily-python>=0.5
+
+# Web scraping
+beautifulsoup4>=4.12.0
+requests>=2.31.0
+
+# Environment variables
+python-dotenv>=1.0.0
