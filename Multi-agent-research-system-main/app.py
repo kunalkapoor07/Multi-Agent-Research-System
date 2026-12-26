@@ -1,8 +1,13 @@
 import base64
+import hmac
 import os
-import streamlit as st
 import time
+import traceback
+
+import streamlit as st
 from dotenv import load_dotenv
+
+from pipeline import STEPS, explain_error, report_file_name, run_research, score_of
 
 load_dotenv()
 
@@ -54,7 +59,8 @@ html, body, [class*="css"] {
 }
 .hero h1 {
     font-family: 'Syne', sans-serif;
-    font-size: clamp(2.8rem, 6vw, 5rem);
+    font-size: clamp(1.5rem, 8vw, 5rem);
+    white-space: nowrap;
     font-weight: 800;
     line-height: 1.0;
     letter-spacing: -0.03em;
@@ -69,7 +75,7 @@ html, body, [class*="css"] {
     font-weight: 300;
     color: #a09890;
     max-width: 520px;
-    margin: 0 auto;
+    margin: 0 auto !important;
     line-height: 1.65;
 }
 
@@ -81,12 +87,12 @@ html, body, [class*="css"] {
 }
 
 /* ── Input card ── */
-.input-card {
+.st-key-input_card {
     background: rgba(255,255,255,0.03);
     border: 1px solid rgba(255,140,50,0.15);
     border-radius: 16px;
-    padding: 2rem 2.5rem;
-    margin-bottom: 2rem;
+    padding: 1.5rem 1.8rem;
+    margin-bottom: 0.5rem;
     backdrop-filter: blur(8px);
 }
 
@@ -138,6 +144,22 @@ html, body, [class*="css"] {
 .stButton > button:active {
     transform: translateY(0) !important;
 }
+.stButton > button:disabled {
+    opacity: 0.45 !important;
+    transform: none !important;
+    box-shadow: none !important;
+    cursor: default !important;
+}
+.st-key-examples .stButton > button {
+    background: rgba(255,255,255,0.05) !important;
+    border: 1px solid rgba(255,255,255,0.16) !important;
+    border-radius: 6px !important;
+    color: #cdc8bf !important;
+    font-weight: 400 !important;
+    padding: 0.25rem 0.8rem !important;
+    box-shadow: none !important;
+}
+.st-key-examples .stButton > button:hover { border-color: #ff8c32 !important; }
 
 /* ── Pipeline step cards ── */
 .step-card {
@@ -196,59 +218,29 @@ html, body, [class*="css"] {
     font-size: 0.68rem;
     letter-spacing: 0.1em;
 }
-.status-waiting  { color: #555; }
+.status-waiting  { color: #9a938a; }
 .status-running  { color: #ff8c32; }
 .status-done     { color: #50c878; }
-
-/* ── Result panels ── */
-.result-panel {
-    background: rgba(255,255,255,0.025);
-    border: 1px solid rgba(255,255,255,0.07);
-    border-radius: 14px;
-    padding: 1.8rem 2rem;
-    margin-top: 1rem;
-    margin-bottom: 1.5rem;
-}
-.result-panel-title {
-    font-family: 'DM Mono', monospace;
-    font-size: 0.7rem;
-    font-weight: 500;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: #ff8c32;
-    margin-bottom: 1rem;
-    padding-bottom: 0.7rem;
-    border-bottom: 1px solid rgba(255,140,50,0.15);
-}
-.result-content {
-    font-size: 0.92rem;
-    line-height: 1.8;
-    color: #cdc8bf;
-    white-space: pre-wrap;
-    font-family: 'DM Sans', sans-serif;
-}
+.status-failed   { color: #ff7b6b; }
 
 /* ── Report & feedback panels ── */
-.report-panel {
+.st-key-report_panel, .st-key-feedback_panel, .st-key-live_panel {
     background: rgba(255,255,255,0.025);
     border: 1px solid rgba(255,140,50,0.2);
     border-radius: 16px;
-    padding: 2rem 2.5rem;
+    padding: 1.8rem 2rem;
     margin-top: 1rem;
 }
-.feedback-panel {
-    background: rgba(255,255,255,0.025);
-    border: 1px solid rgba(80,200,120,0.2);
-    border-radius: 16px;
-    padding: 2rem 2.5rem;
-    margin-top: 1rem;
-}
+.st-key-feedback_panel { border-color: rgba(80,200,120,0.2); }
+.st-key-live_panel:not(:has([data-testid="stMarkdownContainer"])) { display: none; }
+.st-key-report_panel h1, .st-key-live_panel h1 { font-size: 1.7rem !important; }
+.st-key-report_panel h2, .st-key-live_panel h2 { font-size: 1.3rem !important; }
+.st-key-report_panel h3, .st-key-live_panel h3 { font-size: 1.08rem !important; }
 .panel-label {
     font-family: 'DM Mono', monospace;
     font-size: 0.7rem;
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    margin-bottom: 1.2rem;
     padding-bottom: 0.7rem;
 }
 .panel-label.orange {
@@ -258,6 +250,21 @@ html, body, [class*="css"] {
 .panel-label.green {
     color: #50c878;
     border-bottom: 1px solid rgba(80,200,120,0.15);
+}
+.score {
+    display: inline-block;
+    border: 1px solid rgba(80,200,120,0.4);
+    border-radius: 999px;
+    padding: 0.2rem 0.9rem;
+    color: #50c878;
+    font-size: 0.85rem;
+}
+
+/* ── Phones ── */
+@media (max-width: 640px) {
+    .block-container { padding: 1rem 1rem 3rem; }
+    .hero { padding: 2rem 0 1rem; }
+    .st-key-input_card, .st-key-report_panel, .st-key-feedback_panel, .st-key-live_panel { padding: 1.1rem; }
 }
 
 /* ── Progress text ── */
@@ -285,7 +292,7 @@ details summary {
 .notice {
     font-family: 'DM Mono', monospace;
     font-size: 0.72rem;
-    color: #605850;
+    color: #9a938a;
     text-align: center;
     margin-top: 3rem;
     letter-spacing: 0.08em;
@@ -300,6 +307,7 @@ def step_card(num: str, title: str, state: str, desc: str = ""):
         "waiting": ("WAITING", "status-waiting"),
         "running": ("● RUNNING", "status-running"),
         "done":    ("✓ DONE",   "status-done"),
+        "failed":  ("✕ FAILED", "status-failed"),
     }
     label, cls = status_map.get(state, ("", ""))
     card_cls = {"running": "active", "done": "done"}.get(state, "")
@@ -310,7 +318,7 @@ def step_card(num: str, title: str, state: str, desc: str = ""):
             <span class="step-title">{title}</span>
             <span class="step-status {cls}">{label}</span>
         </div>
-        {"<div style='font-size:0.82rem;color:#706860;margin-top:0.3rem;'>"+desc+"</div>" if desc else ""}
+        {"<div style='font-size:0.82rem;color:#a09890;margin-top:0.3rem;'>"+desc+"</div>" if desc else ""}
     </div>
     """, unsafe_allow_html=True)
 
@@ -332,9 +340,8 @@ def download_report(report: str, file_name: str):
 
 
 # ── Session state init ────────────────────────────────────────────────────────
-for key in ("results", "running", "done"):
-    if key not in st.session_state:
-        st.session_state[key] = {} if key == "results" else False
+for key, value in {"results": {}, "running": False, "error": "", "failed_step": "", "topic": "", "unlocked": False}.items():
+    st.session_state.setdefault(key, value)
 
 
 # ── Hero ──────────────────────────────────────────────────────────────────────
@@ -343,7 +350,7 @@ st.markdown("""
     <div class="hero-eyebrow">Multi-Agent AI System</div>
     <h1>Research<span>Mind</span></h1>
     <p class="hero-sub">
-        Four specialized AI agents collaborate — searching, scraping, writing,
+        Four specialized AI agents collaborate — searching, reading, writing,
         and critiquing — to deliver a polished research report on any topic.
     </p>
 </div>
@@ -351,177 +358,146 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# ── Layout: input left, pipeline right ───────────────────────────────────────
-col_input, col_spacer, col_pipeline = st.columns([5, 0.5, 4])
+# ── Access code ───────────────────────────────────────────────────────────────
+access_code = os.getenv("ACCESS_CODE", "").strip()
 
-with col_input:
-    st.markdown('<div class="input-card">', unsafe_allow_html=True)
-    topic = st.text_input(
-        "Research Topic",
-        placeholder="e.g. Quantum computing breakthroughs in 2025",
-        key="topic_input",
-        label_visibility="visible",
-    )
-    run_btn = st.button("⚡  Run Research Pipeline", use_container_width=True)
-    st.markdown('</div>', unsafe_allow_html=True)
-
-    # Example chips
-    st.markdown("""
-    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.5rem;">
-        <span style="font-family:'DM Mono',monospace;font-size:0.68rem;color:#605850;letter-spacing:0.1em;">TRY →</span>
-    """, unsafe_allow_html=True)
-    examples = ["LLM agents 2025", "CRISPR gene editing", "Fusion energy progress"]
-    for ex in examples:
-        st.markdown(f"""
-        <span style="
-            background:rgba(255,255,255,0.04);
-            border:1px solid rgba(255,255,255,0.08);
-            border-radius:6px;
-            padding:0.25rem 0.7rem;
-            font-size:0.75rem;
-            color:#a09890;
-            font-family:'DM Sans',sans-serif;
-            cursor:default;
-        ">{ex}</span>
-        """, unsafe_allow_html=True)
-    st.markdown("</div>", unsafe_allow_html=True)
-
-with col_pipeline:
-    st.markdown('<div class="section-heading">Pipeline</div>', unsafe_allow_html=True)
-
-    r = st.session_state.results
-    done = st.session_state.done
-
-    def s(step):
-        if not r:
-            return "waiting"
-        steps = ["search", "reader", "writer", "critic"]
-        idx = steps.index(step)
-        completed = list(r.keys())
-        # figure out which steps are done
-        if step in r:
-            return "done"
-        # which step is running now (first not in r)
-        if st.session_state.running:
-            for i, k in enumerate(steps):
-                if k not in r:
-                    return "running" if k == step else "waiting"
-        return "waiting"
-
-    step_card("01", "Search Agent",  s("search"), "Gathers recent web information")
-    step_card("02", "Reader Agent",  s("reader"), "Scrapes & extracts deep content")
-    step_card("03", "Writer Chain",  s("writer"), "Drafts the full research report")
-    step_card("04", "Critic Chain",  s("critic"), "Reviews & scores the report")
+if access_code and not st.session_state.unlocked:
+    with st.form("access"):
+        entered = st.text_input("Access Code", type="password")
+        if st.form_submit_button("Continue"):
+            if hmac.compare_digest(entered.strip().encode(), access_code.encode()):
+                st.session_state.unlocked = True
+                st.rerun()
+            time.sleep(1)   # slows down guessing
+            st.error("That code is not right.")
+    st.stop()
 
 
-# ── Run pipeline ──────────────────────────────────────────────────────────────
-if run_btn:
-    if not topic.strip():
-        st.warning("Please enter a research topic first.")
+# ── Actions ───────────────────────────────────────────────────────────────────
+def start_research(topic: str | None = None):
+    if topic:
+        st.session_state.topic_input = topic
+    st.session_state.topic = st.session_state.topic_input.strip()
+    st.session_state.results = {}
+    st.session_state.error = st.session_state.failed_step = ""
+    if not st.session_state.topic:
+        st.session_state.error = "Please enter a research topic first."
     elif missing_keys := [
         " or ".join(names)
         for names in (("OPENAI_API_KEY", "ANTHROPIC_API_KEY"), ("TAVILY_API_KEY",))
         if not any(os.getenv(name) for name in names)
     ]:
-        st.error(f"Research is not available yet. Missing settings: {', '.join(missing_keys)}.")
+        st.session_state.error = f"Research is not available yet. Missing settings: {', '.join(missing_keys)}."
     else:
-        st.session_state.results = {}
         st.session_state.running = True
-        st.session_state.done = False
-        st.rerun()
 
-if st.session_state.running and not st.session_state.done:
-    # Imported here because agents.py needs an API key as soon as it loads
-    from agents import build_reader_agent, build_search_agent, writer_chain, critic_chain
 
-    results = {}
-    topic_val = st.session_state.topic_input
+def retry_research():
+    st.session_state.error = st.session_state.failed_step = ""
+    st.session_state.running = True
 
-    # ── Step 1: Search ──
-    with st.spinner("🔍  Search Agent is working…"):
-        search_agent = build_search_agent()
-        sr = search_agent.invoke({
-            "messages": [("user", f"Find recent, reliable and detailed information about: {topic_val}")]
-        })
-        results["search"] = sr["messages"][-1].text
-        st.session_state.results = dict(results)
-    st.rerun() if False else None   # keep inline for now
 
-    # ── Step 2: Reader ──
-    with st.spinner("📄  Reader Agent is scraping top resources…"):
-        reader_agent = build_reader_agent()
-        rr = reader_agent.invoke({
-            "messages": [("user",
-                f"Based on the following search results about '{topic_val}', "
-                f"pick the most relevant URL and scrape it for deeper content.\n\n"
-                f"Search Results:\n{results['search'][:800]}"
-            )]
-        })
-        results["reader"] = rr["messages"][-1].text
-        st.session_state.results = dict(results)
+# ── Layout: input left, pipeline right ───────────────────────────────────────
+running = st.session_state.running
+col_input, col_spacer, col_pipeline = st.columns([5, 0.5, 4])
 
-    # ── Step 3: Writer ──
-    with st.spinner("✍️  Writer is drafting the report…"):
-        research_combined = (
-            f"SEARCH RESULTS:\n{results['search']}\n\n"
-            f"DETAILED SCRAPED CONTENT:\n{results['reader']}"
+with col_input:
+    with st.container(key="input_card"):
+        st.text_input(
+            "Research Topic",
+            placeholder="e.g. Recent quantum computing breakthroughs",
+            key="topic_input",
+            max_chars=300,
+            disabled=running,
         )
-        results["writer"] = writer_chain.invoke({
-            "topic": topic_val,
-            "research": research_combined
-        })
-        st.session_state.results = dict(results)
+        st.button(
+            "Researching…" if running else "⚡  Run Research Pipeline",
+            on_click=start_research, disabled=running, width="stretch",
+        )
 
-    # ── Step 4: Critic ──
-    with st.spinner("🧐  Critic is reviewing the report…"):
-        results["critic"] = critic_chain.invoke({
-            "report": results["writer"]
-        })
-        st.session_state.results = dict(results)
+    with st.container(key="examples", horizontal=True, vertical_alignment="center"):
+        st.markdown(":small[Or try:]", width="content")
+        for example in ("AI agents at work", "CRISPR gene editing", "Fusion energy progress"):
+            st.button(example, on_click=start_research, args=(example,), disabled=running)
 
+with col_pipeline:
+    st.markdown('<div class="section-heading">Pipeline</div>', unsafe_allow_html=True)
+    cards = {step: st.empty() for step in STEPS}
+
+
+def show_card(step: str, status: str):
+    title, description = STEPS[step]
+    with cards[step]:
+        step_card(f"{list(STEPS).index(step) + 1:02}", title, status, description)
+
+
+results = st.session_state.results
+for step in STEPS:
+    if step == st.session_state.failed_step:
+        show_card(step, "failed")
+    else:
+        show_card(step, "done" if step in results else "waiting")
+
+
+# ── Run pipeline ──────────────────────────────────────────────────────────────
+if running:
+    st.info("This usually takes 2 to 3 minutes. Keep this page open.")
+    with st.container(key="live_panel"):
+        live = st.empty()
+    current, last_update = None, 0.0
+    try:
+        for step, status, text in run_research(st.session_state.topic, results):
+            if status == "text":
+                if step in ("draft", "report") and time.monotonic() - last_update > 0.3:
+                    live.markdown(text)
+                    last_update = time.monotonic()
+                continue
+            show_card(step, status)
+            current = step
+    except Exception as e:
+        traceback.print_exc()   # details go to the server log, not the page
+        st.session_state.failed_step = current or ""
+        st.session_state.error = explain_error(e)
     st.session_state.running = False
-    st.session_state.done = True
     st.rerun()
 
 
+# ── Errors ────────────────────────────────────────────────────────────────────
+if st.session_state.error:
+    st.error(st.session_state.error)
+    if st.session_state.topic and not st.session_state.error.startswith("Research is not available"):
+        st.button("Try again", on_click=retry_research, help="Carries on from the step that failed")
+
+
 # ── Results display ───────────────────────────────────────────────────────────
-r = st.session_state.results
+report = results.get("report") or results.get("draft")
 
-if r:
+if report:
     st.markdown('<div class="divider"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-heading">Results</div>', unsafe_allow_html=True)
+    if "report" in results and (score := score_of(results["critic"])):
+        st.markdown(f'<span class="score">Critic scored the draft {score}, then it was revised</span>',
+                    unsafe_allow_html=True)
 
-    # Raw outputs in expanders
-    if "search" in r:
-        with st.expander("🔍 Search Results (raw)", expanded=False):
-            st.markdown(f'<div class="result-panel"><div class="result-panel-title">Search Agent Output</div>'
-                        f'<div class="result-content">{r["search"]}</div></div>', unsafe_allow_html=True)
+    with st.container(key="report_panel"):
+        label = "Final Research Report" if "report" in results else "Draft Report (not revised yet)"
+        st.markdown(f'<div class="panel-label orange">📝 {label}</div>', unsafe_allow_html=True)
+        st.markdown(report)
+        download_report(report, report_file_name(st.session_state.topic))
 
-    if "reader" in r:
-        with st.expander("📄 Scraped Content (raw)", expanded=False):
-            st.markdown(f'<div class="result-panel"><div class="result-panel-title">Reader Agent Output</div>'
-                        f'<div class="result-content">{r["reader"]}</div></div>', unsafe_allow_html=True)
+    if "critic" in results:
+        with st.container(key="feedback_panel"):
+            st.markdown('<div class="panel-label green">🧐 Critic Feedback on the Draft</div>', unsafe_allow_html=True)
+            st.markdown(results["critic"])
 
-    # Final report
-    if "writer" in r:
-        st.markdown("""
-        <div class="report-panel">
-            <div class="panel-label orange">📝 Final Research Report</div>
-        """, unsafe_allow_html=True)
-        st.markdown(r["writer"])   # render markdown natively
-        st.markdown("</div>", unsafe_allow_html=True)
+if "search" in results:
+    with st.expander("🔍 Search summary"):
+        st.markdown(results["search"])
 
-        # Download
-        download_report(r["writer"], f"research_report_{int(time.time())}.md")
-
-    # Critic feedback
-    if "critic" in r:
-        st.markdown("""
-        <div class="feedback-panel">
-            <div class="panel-label green">🧐 Critic Feedback</div>
-        """, unsafe_allow_html=True)
-        st.markdown(r["critic"])
-        st.markdown("</div>", unsafe_allow_html=True)
+if "reader" in results:
+    with st.expander(f"📄 Pages read ({len(results['pages'])})"):
+        st.markdown(results["reader"])
+        for page in results["pages"]:
+            st.text(f"{page['url']}\n\n{page['text'][:2000]}")
 
 
 # ── Footer ────────────────────────────────────────────────────────────────────
