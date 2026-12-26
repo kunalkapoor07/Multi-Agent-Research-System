@@ -2,46 +2,51 @@
 
 # ResearchMind
 
-**Give it a topic. AI agents search the web, read the best pages, write a report, review it and improve it.**
+**Turn a research question into a sourced report. ResearchMind plans web searches, gathers evidence, and revises its report after a critique.**
 
 [![Live demo](https://img.shields.io/badge/Live_demo-researchmind-ff8c32)](https://researchmind-gilt.vercel.app)
+[![CI](https://github.com/kunalkapoor07/Multi-Agent-Research-System/actions/workflows/ci.yml/badge.svg)](https://github.com/kunalkapoor07/Multi-Agent-Research-System/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.69-FF4B4B?logo=streamlit&logoColor=white)
 ![LangChain](https://img.shields.io/badge/LangChain-1.x-1C3C3C?logo=langchain&logoColor=white)
 
-[Live demo](https://researchmind-gilt.vercel.app) · [How it works](#how-it-works) · [Run it](#run-it) · [Deploy](#deploy-to-vercel)
+[Live demo](https://researchmind-gilt.vercel.app) · [How it works](#how-it-works) · [Run locally](#run-it) · [Releases and video](https://github.com/kunalkapoor07/Multi-Agent-Research-System/releases) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
 | Pick a topic | Watch each step live | Read the finished report |
 |---|---|---|
-| ![Start page with a topic box and example topics](docs/img/start.png) | ![Step cards while the report is being written](docs/img/running.png) | ![Finished report with the critic's score](docs/img/report.png) |
+| ![Start page with a topic box and example topics](docs/img/start.png) | ![The research plan and search are complete while the reader runs](docs/img/research-plan.jpg) | ![A finished report with synthetic findings and a critic score](docs/img/example-report.jpg) |
+
+The workflow screenshots use synthetic research data.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    T([Topic]) --> S[Search Agent] --> R[Reader Agent] --> W[Writer Chain] --> C[Critic Chain] --> F[Final Revision] --> O([Report])
+    T([Topic]) --> P[Research Plan] --> S[Web Search] --> R[Reader Agent] --> W[Writer Chain] --> C[Critic Chain] --> F[Final Revision] --> O([Report])
     S -.- Tavily[(Tavily search)]
     R -.- Web[(Web pages)]
 ```
 
 | Step | What it does |
 |---|---|
-| **1. Search Agent** | Finds recent, reliable information with Tavily |
-| **2. Reader Agent** | Opens the 2 or 3 most relevant pages and takes notes |
-| **3. Writer Chain** | Drafts a structured report with sources |
-| **4. Critic Chain** | Scores the draft out of 10 and lists what to improve |
-| **5. Final Revision** | Rewrites the draft from the critic's feedback |
+| **1. Research Plan** | Breaks the topic into up to three distinct search queries |
+| **2. Web Search** | Sends the queries to Tavily concurrently and shows the plan and result count in the search summary |
+| **3. Reader Agent** | Chooses relevant pages and takes notes |
+| **4. Writer Chain** | Drafts a structured report from topic-ranked passages and their original source URLs |
+| **5. Critic Chain** | Scores the draft out of 10 and lists what to improve |
+| **6. Final Revision** | Rewrites the draft and checks which citation links match pages the reader opened |
 
 A run usually takes 2 to 3 minutes.
 
 ## Features
 
 - **Live progress.** The step cards update as the agents work, and the report appears while it is written.
-- **No report without sources.** If the web search fails or finds nothing, the run stops.
-- **Try again.** After a failure, a run carries on from the step that failed.
-- **Download.** Save the report as a Markdown file.
+- **Partial search results.** The run can continue when at least one planned search returns sources. The search summary shows failed queries as a count.
+- **Try again.** After a failure, a run carries on from the step that failed. A failed search step reuses the query plan and any completed searches when it can.
+- **History and exports.** Reopen up to ten reports in the current browser session and download them as Markdown or a text PDF.
+- **Citation checks.** See which citation URLs were confirmed by the reader. Check the cited pages to verify specific claims.
 - **OpenAI or Claude.** Use whichever API key you have.
 - **Optional access code.** Keep strangers from spending your API credits.
 - **Web app and command line.** Both use the same pipeline.
@@ -109,7 +114,7 @@ Without `ACCESS_CODE`, anyone with the link can run research on your API credits
 | File | What is in it |
 |---|---|
 | `app.py` | Web app |
-| `pipeline.py` | The five steps, and the command line |
+| `pipeline.py` | Research stages, retry state and the command line |
 | `agents.py` | The model, the agents and their prompts |
 | `tools.py` | Web search and page reading |
 | `asgi.py` | Entry point for Vercel |
@@ -119,7 +124,7 @@ Without `ACCESS_CODE`, anyone with the link can run research on your API credits
 ## Limits
 
 - Reports are written by AI and can be wrong. Check important facts in the linked sources.
-- Reports are not saved. Download yours before you close the page.
+- Report history is tied to the active browser session. Download a copy before you close the page.
 - On Vercel's Hobby plan a connection lasts at most 5 minutes. After that the page reconnects and may lose the current report.
 - The reader keeps the first 15,000 characters of a page and refuses addresses on private networks.
 
