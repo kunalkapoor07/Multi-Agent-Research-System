@@ -4,6 +4,7 @@ import os
 import time
 import traceback
 from datetime import datetime, timezone
+from html import escape
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -11,6 +12,7 @@ from langchain_core.callbacks import get_usage_metadata_callback
 from model_config import ModelConfigurationError, estimated_cost, research_provider
 
 from pipeline import STEPS, explain_error, report_file_name, run_research, score_of
+from report_export import report_pdf
 
 load_dotenv()
 
@@ -331,6 +333,8 @@ def download_report(report: str, file_name: str):
     """Build the file in the browser. st.download_button fetches it from the server,
     which fails on Vercel when the request reaches another instance of the app."""
     data = base64.b64encode(report.encode("utf-8")).decode("ascii")
+    pdf_data = base64.b64encode(report_pdf(report)).decode("ascii")
+    pdf_name = file_name.removesuffix(".md") + ".pdf"
     st.iframe(f"""
     <style>
         body {{ margin: 0; }}
@@ -338,7 +342,8 @@ def download_report(report: str, file_name: str):
             border-radius: 10px; color: #f0ebe0; font: 0.9rem sans-serif; text-decoration: none; }}
         a:hover, a:focus-visible {{ border-color: #ff8c32; color: #ff8c32; }}
     </style>
-    <a download="{file_name}" href="data:text/markdown;charset=utf-8;base64,{data}">⬇  Download Report (.md)</a>
+    <a download="{escape(file_name, quote=True)}" href="data:text/markdown;charset=utf-8;base64,{data}">Download Markdown</a>
+    <a download="{escape(pdf_name, quote=True)}" href="data:application/pdf;base64,{pdf_data}">Download PDF</a>
     """, height=48)
 
 
