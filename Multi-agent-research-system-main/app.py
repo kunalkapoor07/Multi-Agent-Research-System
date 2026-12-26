@@ -1,6 +1,9 @@
+import os
 import streamlit as st
 import time
-from agents import build_reader_agent, build_search_agent, writer_chain, critic_chain
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # ── Page config ──────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -398,6 +401,8 @@ with col_pipeline:
 if run_btn:
     if not topic.strip():
         st.warning("Please enter a research topic first.")
+    elif missing_keys := [k for k in ("OPENAI_API_KEY", "TAVILY_API_KEY") if not os.getenv(k)]:
+        st.error(f"Research is not available yet. Missing settings: {', '.join(missing_keys)}.")
     else:
         st.session_state.results = {}
         st.session_state.running = True
@@ -405,6 +410,9 @@ if run_btn:
         st.rerun()
 
 if st.session_state.running and not st.session_state.done:
+    # Imported here because agents.py needs OPENAI_API_KEY as soon as it loads
+    from agents import build_reader_agent, build_search_agent, writer_chain, critic_chain
+
     results = {}
     topic_val = st.session_state.topic_input
 
