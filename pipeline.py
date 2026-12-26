@@ -1,14 +1,19 @@
 """The research pipeline, shared by the web app (app.py) and the command line."""
 import argparse
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from citations import append_citation_audit
-from tools import SCRAPE_FAILED, SearchError
 from retrieval import retrieve_passages
+from tools import SCRAPE_FAILED, SearchError, web_search
+
+MAX_SEARCH_QUERIES = 3
+MAX_SEARCH_QUERY_LENGTH = 400
 
 STEPS = {
-    "search": ("Search Agent", "Gathers recent web information"),
+    "plan": ("Research Plan", "Breaks the topic into focused search queries"),
+    "search": ("Web Search", "Runs the planned searches concurrently"),
     "reader": ("Reader Agent", "Reads the most relevant pages"),
     "draft": ("Writer Chain", "Drafts the full research report"),
     "critic": ("Critic Chain", "Reviews & scores the draft"),
@@ -18,6 +23,50 @@ STEPS = {
 
 class EmptyReplyError(Exception):
     """The model returned no text."""
+
+
+def _search_queries(topic: str, response: str) -> list[str]:
+    queries = []
+    seen = set()
+    for line in response.splitlines():
+        query = " ".join(re.sub(r"^\s*(?:(?:[-*•]|\d+[.)])\s+)?", "", line).split())
+        if query and len(query) <= MAX_SEARCH_QUERY_LENGTH and query.casefold() not in seen:
+            queries.append(query)
+            seen.add(query.casefold())
+        if len(queries) == MAX_SEARCH_QUERIES:
+            break
+    return queries or [" ".join(topic.split())[:MAX_SEARCH_QUERY_LENGTH]]
+
+
+def _run_searches(state: dict) -> tuple[str, str]:
+    queries = state["plan"]
+    completed = state.setdefault("completed_searches", {})
+    pending = [query for query in queries if query not in completed]
+    failures = []
+    if pending:
+        with ThreadPoolExecutor(max_workers=len(pending)) as executor:
+            searches = {query: executor.submit(web_search, query) for query in pending}
+            for query, future in searches.items():
+                try:
+                    completed[query] = future.result()
+                except SearchError as error:
+                    failures.append(error)
+
+    results = [
+        completed[query]
+        for query in queries
+        if query in completed and re.search(r"^URL: https?://\S+", completed[query], re.MULTILINE)
+    ]
+    if not results:
+        if failures:
+            raise failures[0]
+        completed.clear()
+        raise SearchError("The web search found nothing on this topic.")
+
+    summary = f"{len(results)} of {len(queries)} planned searches returned sources."
+    if failures:
+        summary += f" {len(failures)} failed."
+    return summary, "\n\n---\n\n".join(results)
 
 
 def _run_agent(agent, prompt: str) -> tuple[str, list]:
@@ -68,16 +117,15 @@ def run_research(topic: str, state: dict):
     After a failure, call it again with the same state to carry on from the failed step.
     """
     # Imported here because agents.py needs an API key as soon as it loads
-    from agents import build_reader_agent, build_search_agent, critic_chain, revision_chain, writer_chain
+    from agents import build_reader_agent, critic_chain, planner_chain, revision_chain, writer_chain
 
     if "search" not in state:
+        if "plan" not in state:
+            yield "plan", "running", ""
+            state["plan"] = _search_queries(topic, planner_chain.invoke({"topic": topic}))
+            yield "plan", "done", ""
         yield "search", "running", ""
-        summary, messages = _run_agent(
-            build_search_agent(), f"Find recent, reliable and detailed information about: {topic}"
-        )
-        results = "\n\n---\n\n".join(m.text for m in messages if m.type == "tool" and m.status != "error")
-        if "URL: " not in results:
-            raise SearchError("The web search found nothing on this topic.")
+        summary, results = _run_searches(state)
         state["search_results"] = results
         state["search"] = summary
         yield "search", "done", ""
