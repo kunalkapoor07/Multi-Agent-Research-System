@@ -45,7 +45,7 @@ A run usually takes 2 to 3 minutes.
 - **Live progress.** The step cards update as the agents work, and the report appears while it is written.
 - **Partial search results.** The run can continue when at least one planned search returns sources. The search summary shows failed queries as a count.
 - **Try again.** After a failure, a run carries on from the step that failed. A failed search step reuses the query plan and any completed searches when it can.
-- **History and exports.** Reopen up to ten reports in the current browser session and download them as Markdown or a text PDF.
+- **History and exports.** Reopen up to ten reports in the current browser session. Download them as Markdown or as a text PDF with a clickable source index.
 - **Citation checks.** See which citation URLs were confirmed by the reader. Check the cited pages to verify specific claims.
 - **OpenAI or Claude.** Use whichever API key you have.
 - **Optional access code.** Keep strangers from spending your API credits.
@@ -128,6 +128,7 @@ Without `ACCESS_CODE`, anyone with the link can run research on your API credits
 
 - Reports are written by AI and can be wrong. Check important facts in the linked sources.
 - Report history is tied to the active browser session. Download a copy before you close the page.
+- The PDF's built-in fonts cover a limited range of characters. Download Markdown to preserve the complete Unicode text.
 - On Vercel's Hobby plan a connection lasts at most 5 minutes. After that the page reconnects and may lose the current report.
 - The reader keeps the first 15,000 characters of a page and refuses addresses on private networks.
 
