@@ -1,12 +1,15 @@
 import ipaddress
 import os
 import socket
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import requests
+import urllib3
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 from tavily import TavilyClient
+from urllib3.exceptions import ConnectTimeoutError, HTTPError
+from urllib3.util import parse_url
 
 load_dotenv()
 
@@ -45,50 +48,83 @@ def web_search(query: str) -> str:
     return "\n\n---\n\n".join(results) or "No results found."
 
 
-def check_public_url(url: str) -> None:
-    """Raise ValueError unless the URL is http(s) and leads to the public internet."""
-
-    parts = urlparse(url)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ValueError("only http and https addresses are allowed")
+def _public_addresses(host: str, port: int) -> list[str]:
+    """Resolve once and reject the entire result if any address is nonpublic."""
     try:
-        found = socket.getaddrinfo(parts.hostname, parts.port or 443, type=socket.SOCK_STREAM)
+        found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError) as e:
         raise ValueError("the address could not be found") from e
+    addresses = []
     for entry in found:
         ip = ipaddress.ip_address(entry[4][0].split("%")[0])
         ip = getattr(ip, "ipv4_mapped", None) or ip
         if not ip.is_global or ip.is_multicast:
             raise ValueError("the address is not on the public internet")
+        if str(ip) not in addresses:
+            addresses.append(str(ip))
+    if not addresses:
+        raise ValueError("the address could not be found")
+    return addresses
+
+
+def _open_page(url: str) -> tuple[bytes, str | None, str | None]:
+    parts = parse_url(url)
+    if parts.scheme not in ("http", "https") or not parts.host or parts.auth is not None:
+        raise ValueError("only http and https addresses without credentials are allowed")
+
+    secure = parts.scheme == "https"
+    host = parts.host.strip("[]")
+    port = parts.port if parts.port is not None else (443 if secure else 80)
+    if not 0 < port <= 65535:
+        raise ValueError("invalid port")
+
+    for address in _public_addresses(host, port):
+        # Keep the original HTTP and TLS identity when connecting to the checked IP.
+        if secure:
+            pool = urllib3.HTTPSConnectionPool(
+                address,
+                port,
+                server_hostname=host,
+                assert_hostname=host,
+                cert_reqs="CERT_REQUIRED",
+                ca_certs=requests.certs.where(),
+            )
+        else:
+            pool = urllib3.HTTPConnectionPool(address, port)
+        try:
+            with pool, pool.urlopen(
+                "GET",
+                parts.request_uri,
+                headers={"Host": parts.netloc, "User-Agent": "Mozilla/5.0"},
+                timeout=urllib3.Timeout(connect=15, read=15),
+                assert_same_host=False,
+                redirect=False,
+                retries=False,
+                preload_content=False,
+            ) as response:
+                if location := response.get_redirect_location():
+                    return b"", None, location
+                if response.status >= 400:
+                    raise ValueError(f"HTTP status {response.status}")
+                content_type = response.headers.get("content-type", "text/html").lower()
+                if not any(kind in content_type for kind in ("html", "text/", "xml")):
+                    raise ValueError("it is not a web page")
+                encoding = requests.utils.get_encoding_from_headers(response.headers)
+                body = response.read(MAX_PAGE_BYTES, decode_content=True)
+                return body, encoding if "charset" in content_type else None, None
+        except ConnectTimeoutError:
+            continue
+    raise ValueError("the address could not be reached")
 
 
 def fetch_page(url: str) -> tuple[bytes, str | None]:
     """Download a page, checking every redirect before following it."""
 
     for _ in range(MAX_REDIRECTS + 1):
-        check_public_url(url)
-        with requests.get(
-            url,
-            headers={"User-Agent": "Mozilla/5.0"},
-            timeout=15,
-            allow_redirects=False,
-            stream=True
-        ) as response:
-            if response.is_redirect:
-                url = urljoin(url, response.headers["location"])
-                continue
-            response.raise_for_status()
-
-            content_type = response.headers.get("content-type", "text/html").lower()
-            if not any(kind in content_type for kind in ("html", "text/", "xml")):
-                raise ValueError("it is not a web page")
-
-            body = b""
-            for chunk in response.iter_content(65_536):
-                body += chunk
-                if len(body) >= MAX_PAGE_BYTES:
-                    break
-            return body, response.encoding if "charset" in content_type else None
+        body, encoding, location = _open_page(url)
+        if location is None:
+            return body, encoding
+        url = urljoin(url, location)
     raise ValueError("it redirects too many times")
 
 
@@ -97,7 +133,7 @@ def scrape_url(url: str) -> str:
 
     try:
         body, encoding = fetch_page(url)
-    except (ValueError, requests.RequestException) as e:
+    except (ValueError, HTTPError) as e:
         reason = str(e) if type(e) is ValueError else type(e).__name__
         return f"{SCRAPE_FAILED}: {reason}. Try another source."
 
