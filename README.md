@@ -38,22 +38,23 @@ flowchart LR
 | **5. Critic Chain** | Reviews the draft against gathered evidence, identifying claims needing support and possible contradictions |
 | **6. Final Revision** | Rewrites the draft and checks which citation links match pages the reader opened |
 
-A run usually takes 2 to 3 minutes.
+A run usually takes 2 to 3 minutes. The time and tokens it used are shown with the report.
+
+## Check the claims
+
+The **Claims** tab puts each statement beside the passage it cites, marks the words they share, and gives one of six labels: wording found, partly found, figure not on page, wording not found, page not read, or no source. The tab opens on the statements that need a look. The final revision also receives this list and is asked to correct, cite or remove those statements.
+
+The comparison only matches words and figures. On 20 statements written and labelled for this project, it gave "Wording found" to 6 of 10 supported statements and to 5 of 10 unsupported ones. It did catch all three wrong figures. Use it to find the passage quickly, and then read the passage. The [example report](https://researchmind-gilt.vercel.app) includes a wrong figure to find.
 
 ## Features
 
-- **Live progress.** The step cards update as the agents work, and the report appears while it is written.
-- **Interactive example.** Open **Example report** to explore a fictional research run, inspect its evidence, and download the report without credentials or provider calls.
-- **Report workspace.** Use the evidence, draft review, and model usage views to inspect a run without interrupting the report.
-- **Partial search results.** The run can continue when at least one planned search returns sources. The search summary shows failed queries as a count.
-- **Try again.** After a failure, a run carries on from the step that failed. A failed search step reuses the query plan and any completed searches when it can.
-- **History and exports.** Reopen up to ten reports in the current browser session. Download them as Markdown or as a text PDF with a clickable source index. Export a JSON report archive and restore it in another trusted app session without calling model providers.
-- **Hybrid lexical retrieval.** Combines term-frequency saturation, inverse document frequency, spelling/inflection character trigrams, and adjacent phrase matching without model or embedding-service calls. See the [offline retrieval evaluation](docs/retrieval-evaluation.md) for measured regression cases and limitations.
-- **Citation checks.** See which citation URLs were confirmed by the reader and inspect excerpts for distinct claim contexts, even when a source is cited more than once. This is provenance, not proof of factual correctness.
-- **Resumable CLI checkpoints.** Save local progress after completed stages, reopen a run after an interruption, and export a completed checkpoint without API credentials.
-- **OpenAI or Claude.** Use whichever API key you have.
-- **Optional access code.** Keep strangers from spending your API credits.
-- **Web app and command line.** Both use the same pipeline.
+- **Edit the searches.** Tick a box to see the planned searches and change them before they run.
+- **Live progress and retry.** Step cards update as the agents work. After a failure, a run carries on from the step that failed.
+- **Report workspace.** See the claims, evidence, draft review, tokens and time taken beside the report.
+- **History and exports.** Keep up to ten reports in the browser session. Download Markdown, PDF or a JSON archive.
+- **Resumable command line.** Save progress to a local checkpoint and carry on later.
+- **OpenAI or Claude**, with an optional access code to protect your credits.
+- **Example report** that needs no keys.
 
 ## Run it
 
@@ -98,6 +99,17 @@ python pipeline.py "Recent quantum computing breakthroughs" --checkpoint researc
 
 Repeat the same command after an interruption, using the same topic and path. The checkpoint is atomically saved after complete stages and following handled failures; a hard stop mid-stage may require repeating that stage. A completed checkpoint can export its report without calling providers. Checkpoints contain research topics, retrieved page text and drafts—not provider credentials. Keep them private, do not use checkpoints from untrusted sources, and delete them when no longer needed. Without `--out` or `--checkpoint`, nothing is saved.
 
+## Evaluation
+
+| Check | Needs keys | Status |
+|---|---|---|
+| [Passage ranking](docs/retrieval-evaluation.md), 8 cases | No | 8 of 8 ranked first |
+| [Citation records](docs/citation-evaluation.md), 5 cases | No | 5 of 5 correct |
+| Claim comparison, 20 cases: `python -m evaluation.score_claims` | No | See [Check the claims](#check-the-claims) |
+| Pipeline against one model call, 20 questions: `python -m evaluation.compare` | Yes | Not run yet |
+
+All the offline cases were written for this project, so they are regression checks and not independent scores. The last check compares the facts mentioned, checked statements, time and tokens. It uses paid services, so start with `--limit 2`.
+
 ## Settings
 
 Put these in `.env` locally, or under **Environment Variables** on Vercel. Never commit `.env`.
@@ -126,16 +138,12 @@ Without `ACCESS_CODE`, anyone with the link can run research on your API credits
 
 | File | What is in it |
 |---|---|
-| `app.py` | Web app |
-| `pipeline.py` | Research stages, retry state and the command line |
-| `checkpoint.py` | Local JSON checkpoint validation and atomic persistence |
-| `history_archive.py` | Bounded JSON completed-report archive validation and duplicate-safe restoration |
-| `retrieval.py` | Deterministic hybrid lexical passage ranking |
-| `agents.py` | The model, the agents and their prompts |
-| `tools.py` | Web search and page reading |
-| `asgi.py` | Entry point for Vercel |
-| `.streamlit/config.toml` | Dark theme |
-| `docs/img/` | Screenshots for this page |
+| `app.py`, `workspace.css` | Web app |
+| `pipeline.py` | Research stages, retry and the command line |
+| `agents.py`, `tools.py`, `reader_guard.py` | The model, prompts, web search and page reading |
+| `retrieval.py`, `citations.py`, `claims.py` | Passage ranking, citation records and the claim comparison |
+| `checkpoint.py`, `history_archive.py`, `report_export.py` | Saving, restoring and exporting |
+| `evaluation/` | Questions, labelled statements and the scripts that score them |
 
 ## Limits
 

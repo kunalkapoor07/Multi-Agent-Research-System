@@ -1,0 +1,25 @@
+{
+  "note": "Written for this project with invented sources. 'supported' is the author's own reading of whether the passage backs the statement.",
+  "cases": [
+    {"supported": true, "claim": "The pilot cut electricity use by 18% over one winter.", "page": "Across the winter, the pilot sites reduced electricity use by 18%. Comfort surveys were unchanged."},
+    {"supported": true, "claim": "Canopy cover rose from 21% to 24% between 2015 and 2020.", "page": "City surveys show canopy cover of 21% in 2015. By 2020 canopy cover had reached 24%."},
+    {"supported": true, "claim": "The bridge opened to traffic in 1932.", "page": "Construction took eight years. The bridge was opened to traffic in 1932."},
+    {"supported": true, "claim": "The trial enrolled 1,204 adults.", "page": "We enrolled 1204 adults at nine sites. The trial ran for two years."},
+    {"supported": true, "claim": "Maintenance was the largest cost.", "page": "Of all the categories, maintenance was the largest cost. Fuel came second."},
+    {"supported": true, "claim": "The study did not find a change in sleep quality.", "page": "Sleep quality was measured weekly. The study did not find any change in sleep quality."},
+    {"supported": true, "claim": "Most riders switched from cars.", "page": "In the survey, 62 of 100 cyclists said they used to drive for the same trip."},
+    {"supported": true, "claim": "Two thirds of households kept the new boiler.", "page": "After a year, 67% of homes still had the replacement boiler installed."},
+    {"supported": true, "claim": "The reservoir is close to empty.", "page": "Water in the reservoir stood at 4% of capacity in August."},
+    {"supported": true, "claim": "Teachers reported less time spent on marking.", "page": "Teachers said marking took less time than before. They reported spending it on planning."},
+    {"supported": false, "claim": "The pilot cut electricity use by 28% over one winter.", "page": "Across the winter, the pilot sites reduced electricity use by 18%. Comfort surveys were unchanged."},
+    {"supported": false, "claim": "The programme reduced waiting times.", "page": "The programme did not reduce waiting times. Staff numbers were unchanged."},
+    {"supported": false, "claim": "The vaccine was tested on 5,000 children.", "page": "The vaccine was tested on 500 children. No serious events were seen."},
+    {"supported": false, "claim": "Sales grew faster in rural areas than in cities.", "page": "Sales grew faster in cities than in rural areas. The gap widened in the second year."},
+    {"supported": false, "claim": "The lake froze every winter.", "page": "Museum entry is free on Sundays. The gift shop closes at five."},
+    {"supported": false, "claim": "Exercise causes better exam results.", "page": "Exercise was linked with better exam results. The survey cannot show what causes the link."},
+    {"supported": false, "claim": "The new route increased accidents.", "page": "Accidents decreased after the new route opened. The route is 4 km long."},
+    {"supported": false, "claim": "All participants completed the course.", "page": "Most participants completed the course. Those who left early gave work as the reason."},
+    {"supported": false, "claim": "The museum opened in 1911 and moved in 1954.", "page": "The museum opened in 1911. It has stayed in the same building since."},
+    {"supported": false, "claim": "The company employs 300 people in Norway.", "page": "The company employs 300 people in total. Forty of them work in Norway."}
+  ]
+}

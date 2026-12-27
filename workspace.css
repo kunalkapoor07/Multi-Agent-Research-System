@@ -179,3 +179,22 @@
     .rm-hero { min-height: 11rem; }
     .rm-orbits { opacity: 0.42; }
 }
+
+/* Each statement beside the passage it was compared with. */
+.rm-claims { list-style: none; margin: 0.5rem 0 0 !important; padding: 0 !important; }
+.rm-claims li {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem 1.75rem;
+    margin: 0 !important;
+    padding: 1.15rem 0 !important;
+    border-top: 1px solid var(--rm-border);
+}
+.rm-claims p { margin: 0.55rem 0 0; color: var(--rm-text); }
+.rm-claims blockquote { margin: 0 0 0.5rem; padding: 0; border: 0; color: var(--rm-muted); }
+.rm-claims mark { padding: 0 0.1em; border-radius: 0.2rem; background: #1f5a55; color: var(--rm-text); }
+.rm-claims small { overflow-wrap: anywhere; }
+.rm-claims a { color: var(--rm-accent); }
+.rm-label { padding: 0.15rem 0.55rem; border-radius: 0.4rem; background: #55400f; color: #ffe6a8; font-size: 0.875rem; font-weight: 650; }
+.rm-label.found { background: #174a45; color: #c5fff0; }
+@media (max-width: 700px) { .rm-claims li { grid-template-columns: 1fr; } }
