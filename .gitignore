@@ -5,3 +5,5 @@ __pycache__/
 .streamlit/secrets.toml
 *.checkpoint.json
 *.history.json
+
+evaluation/results.json

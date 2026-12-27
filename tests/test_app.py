@@ -82,3 +82,34 @@ class AppSmokeTests(unittest.TestCase):
             run.assert_not_called()
             self.assertFalse(app.exception)
             self.assertTrue(any("Save or restore history" == item.label for item in app.expander))
+
+    def test_example_lists_the_statement_that_needs_a_look(self):
+        app = AppTest.from_file(str(APP_PATH), default_timeout=15)
+        app.session_state.workspace_view = "Example report"
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertIn("Claims", [tab.label for tab in app.tabs])
+
+    def test_planned_searches_can_be_edited_before_they_run(self):
+        seen = []
+
+        def research(topic, state, pause_after_plan=False):
+            if "plan" not in state:
+                state["plan"] = ["first search"]
+                yield "plan", "done", ""
+                return
+            seen.append(list(state["plan"]))
+            raise RuntimeError("stop here")
+
+        keys = {"OPENAI_API_KEY": "test", "TAVILY_API_KEY": "test"}
+        with patch.dict(os.environ, keys), patch("pipeline.run_research", side_effect=research):
+            app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
+            app.text_input(key="topic_input").set_value("Rail")
+            app.checkbox(key="review_plan_input").check()
+            app.button(key="run_research_button").click().run()
+            self.assertEqual(app.text_area(key="plan_input").value, "first search")
+            self.assertEqual(app.session_state.history, [])
+            app.text_area(key="plan_input").set_value("my own search")
+            next(button for button in app.button if button.label == "Run these searches").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(seen, [["my own search"]])
