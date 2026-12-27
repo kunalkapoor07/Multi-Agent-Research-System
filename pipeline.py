@@ -6,6 +6,7 @@ from pathlib import Path
 
 from checkpoint import load_checkpoint, save_checkpoint
 from citations import append_citation_audit
+from claims import check_claims, feedback_for
 from model_config import ModelConfigurationError
 from retrieval import retrieve_passages
 from tools import SCRAPE_FAILED, SearchError, web_search
@@ -38,6 +39,11 @@ def _search_queries(topic: str, response: str) -> list[str]:
         if len(queries) == MAX_SEARCH_QUERIES:
             break
     return queries or [" ".join(topic.split())[:MAX_SEARCH_QUERY_LENGTH]]
+
+
+def edited_queries(text: str) -> list[str]:
+    """The searches a person typed, one on each line. Empty when none is usable."""
+    return _search_queries("", text) if text.strip() else []
 
 
 def _run_searches(state: dict) -> tuple[str, str]:
@@ -112,11 +118,12 @@ def _stream(step: str, chain, inputs: dict, state: dict):
     state[step] = text
 
 
-def run_research(topic: str, state: dict):
+def run_research(topic: str, state: dict, pause_after_plan: bool = False):
     """Run every step that is not in `state` yet, and store each result there.
 
     Yields (step, status, text). Status is "running", "text" (the text so far) or "done".
     After a failure, call it again with the same state to carry on from the failed step.
+    With `pause_after_plan`, stop once the searches are planned so that a person can edit state["plan"].
     """
     # A completed checkpoint can be exported without any provider credentials.
     if "report" in state and "critic" in state and all(key in state for key in ("search", "reader", "draft")):
@@ -129,6 +136,8 @@ def run_research(topic: str, state: dict):
             yield "plan", "running", ""
             state["plan"] = _search_queries(topic, planner_chain.invoke({"topic": topic}))
             yield "plan", "done", ""
+            if pause_after_plan:
+                return
         yield "search", "running", ""
         summary, results = _run_searches(state)
         state["search_results"] = results
@@ -159,10 +168,11 @@ def run_research(topic: str, state: dict):
 
     if "report" not in state:
         yield "report", "running", ""
+        feedback = state["critic"] + feedback_for(check_claims(state["draft"], state["pages"]))
         # A report is complete only after the citation audit succeeds.
         revision = {}
         yield from _stream(
-            "report", revision_chain, {**inputs, "report": state["draft"], "feedback": state["critic"]}, revision
+            "report", revision_chain, {**inputs, "report": state["draft"], "feedback": feedback}, revision
         )
         state["report"] = append_citation_audit(revision["report"], state["pages"])
         yield "report", "done", ""

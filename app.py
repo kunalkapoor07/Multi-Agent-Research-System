@@ -1,6 +1,7 @@
 import base64
 import hmac
 import os
+import re
 import time
 import traceback
 from datetime import datetime, timezone
@@ -11,9 +12,10 @@ import streamlit as st
 from dotenv import load_dotenv
 from langchain_core.callbacks import get_usage_metadata_callback
 
+from claims import FOUND, NEEDS_A_LOOK, check_claims
 from history_archive import MAX_ARCHIVE_BYTES, export_history, import_history, merge_history
 from model_config import ModelConfigurationError, estimated_cost, research_provider
-from pipeline import STEPS, explain_error, report_file_name, run_research, score_of
+from pipeline import STEPS, edited_queries, explain_error, report_file_name, run_research, score_of
 from report_export import report_pdf
 from sample_report import SAMPLE_TOPIC, example_results
 
@@ -24,6 +26,7 @@ st.html(Path(__file__).with_name("workspace.css"))
 for key, value in {
     "results": {}, "history": [], "running": False, "error": "", "failed_step": "",
     "run_failed": False, "topic": "", "topic_draft": "", "unlocked": False,
+    "review_plan": False,
 }.items():
     st.session_state.setdefault(key, value)
 
@@ -53,6 +56,10 @@ def change_view(view):
 
 def remember_question():
     st.session_state.topic_draft = st.session_state.topic_input
+
+
+def remember_plan_choice():
+    st.session_state.review_plan = st.session_state.review_plan_input
 
 
 def choose_question(question):
@@ -85,6 +92,15 @@ def start_research():
     st.session_state.running = True
 
 
+def run_edited_plan():
+    queries = edited_queries(st.session_state.plan_input)
+    if not queries:
+        st.session_state.error = "Enter at least one search."
+        return
+    st.session_state.results["plan"] = queries
+    retry_research()
+
+
 def retry_research():
     st.session_state.error = st.session_state.failed_step = ""
     st.session_state.run_failed = False
@@ -114,6 +130,9 @@ def show_usage(results):
         st.caption("Cost estimate unavailable because multiple models reported usage and only one price is configured per token type.")
     elif (cost := estimated_cost(**totals)) is not None:
         st.caption(f"Estimated model cost · ${cost:,.6f} USD")
+    if results.get("seconds"):
+        minutes, seconds = divmod(round(results["seconds"]), 60)
+        st.caption(f"Time taken · {minutes} min {seconds} s")
     st.caption("Usage includes tokens reported by the model provider. Estimates exclude search charges and billing adjustments.")
 
 
@@ -136,11 +155,43 @@ def show_evidence(results):
             st.text(page["text"][:2000])
 
 
+def marked(passage, terms):
+    """The passage as HTML, with the words it shares with the statement marked."""
+    if not terms:
+        return escape(passage)
+    pattern = rf"(?<![^\W_])({'|'.join(re.escape(term) for term in sorted(terms, key=len, reverse=True))})(?![^\W_])"
+    return "".join(f"<mark>{escape(part)}</mark>" if i % 2 else escape(part)
+                   for i, part in enumerate(re.split(pattern, passage, flags=re.IGNORECASE)))
+
+
+def show_claims(claims):
+    unclear = [claim for claim in claims if claim.label in NEEDS_A_LOOK]
+    st.write(f"{len(claims) - len(unclear)} of {len(claims)} statements share most of their words and figures with the page they cite. "
+             "Read the passage beside each one, because matching words do not prove a statement.")
+    choice = st.radio("Show", ["Needs a look", "All statements"], index=0 if unclear else 1,
+                      horizontal=True, label_visibility="collapsed", key="claim_filter")
+    shown = unclear if choice == "Needs a look" else claims
+    if not shown:
+        st.info("No statement needs a closer look.")
+    rows = []
+    for claim in shown:
+        source = (f'<a href="{escape(claim.url)}" target="_blank" rel="noopener noreferrer">{escape(claim.url)}</a>'
+                  if claim.url else "This statement gives a figure without a source.")
+        passage = f"<blockquote>{marked(claim.passage, claim.terms)}</blockquote>" if claim.passage else ""
+        rows.append(f'<li><div><span class="rm-label{" found" if claim.label == FOUND else ""}">{claim.label}</span>'
+                    f"<p>{escape(claim.text)}</p></div><div>{passage}<small>{source}</small></div></li>")
+    if rows:
+        st.html(f'<ul class="rm-claims">{"".join(rows)}</ul>')
+
+
 def show_report(results, topic):
     final = results.get("report")
     if not final:
         st.info("Draft report. The final revision is pending.")
     views = ["Report"]
+    claims = check_claims(final or results["draft"], results.get("pages", []))
+    if claims:
+        views.append("Claims")
     if any(key in results for key in ("search", "plan", "reader", "pages")):
         views.append("Evidence")
     if results.get("critic"):
@@ -153,6 +204,9 @@ def show_report(results, topic):
         download_report(final or results["draft"], report_file_name(topic))
         with st.container(key="rm_report_body"):
             st.markdown(final or results["draft"])
+    if "Claims" in tabs:
+        with tabs["Claims"]:
+            show_claims(claims)
     if "Evidence" in tabs:
         with tabs["Evidence"]:
             show_evidence(results)
@@ -273,6 +327,8 @@ with main:
             key="run_research_button", type="primary", icon=":material/travel_explore:",
             on_click=start_research, disabled=running, width="stretch",
         )
+        st.checkbox("Let me edit the searches before they run", key="review_plan_input",
+                    value=st.session_state.review_plan, disabled=running, on_change=remember_plan_choice)
         with st.container(horizontal=True, gap="small"):
             for question in ("Heat pumps in public libraries", "How cities measure tree canopy"):
                 st.button(question, on_click=choose_question, args=(question,), disabled=running)
@@ -284,12 +340,16 @@ with main:
         if st.session_state.run_failed:
             st.button("Try again", on_click=retry_research, help="Resume from the last completed step")
 
+    if results.get("plan") and "search" not in results and not running and not st.session_state.run_failed:
+        with st.container(border=True):
+            st.subheader("Check the searches")
+            st.text_area("One search on each line, up to three", "\n".join(results["plan"]), key="plan_input", height=120)
+            st.button("Run these searches", type="primary", on_click=run_edited_plan)
+
 with progress_panel:
     with st.container(key="rm_progress_card"):
         st.subheader("Run progress")
         completed = set(results).intersection(STEPS)
-        if "search" in completed:
-            completed.add("plan")
         progress = st.progress(len(completed) / len(STEPS), text=f"{len(completed)} of {len(STEPS)} steps complete")
         cards = {step: st.empty() for step in STEPS}
 
@@ -317,10 +377,12 @@ for step in STEPS:
 if running:
     st.info("This usually takes 2 to 3 minutes. Keep this page open.")
     live = st.empty()
-    current, last_update = None, 0.0
+    current, last_update, started = None, 0.0, time.monotonic()
     with get_usage_metadata_callback() as usage:
         try:
-            for step, status, contents in run_research(st.session_state.topic, results):
+            for step, status, contents in run_research(
+                st.session_state.topic, results, pause_after_plan=st.session_state.review_plan
+            ):
                 if status == "text":
                     if step in ("draft", "report") and time.monotonic() - last_update > 0.3:
                         live.markdown(contents)
@@ -337,7 +399,9 @@ if running:
             st.session_state.error = explain_error(error)
             st.session_state.run_failed = True
         else:
-            remember_report()
+            if "report" in results:
+                remember_report()
+    results["seconds"] = results.get("seconds", 0) + time.monotonic() - started
     if usage.usage_metadata:
         totals = results.setdefault("token_usage", {"input_tokens": 0, "output_tokens": 0})
         results.setdefault("reported_models", set()).update(usage.usage_metadata)
@@ -351,7 +415,7 @@ if results.get("report") or results.get("draft"):
     st.divider()
     show_report(results, st.session_state.topic)
 elif results:
-    if any(key in results for key in ("search", "reader", "plan")):
+    if any(key in results for key in ("search", "reader")):
         with st.expander("Evidence collected so far"):
             show_evidence(results)
     if results.get("token_usage"):

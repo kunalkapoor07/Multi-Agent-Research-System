@@ -44,7 +44,7 @@ class ModelUsageDashboardTest(unittest.TestCase):
     def test_shows_reported_tokens_and_configured_cost(self):
         model = fake_model("test-model", 10, 4)
 
-        def run(topic, state):
+        def run(topic, state, pause_after_plan=False):
             state.update(report=model.invoke(topic).content, critic="Score: 8/10")
             yield "report", "done", ""
 
@@ -59,7 +59,7 @@ class ModelUsageDashboardTest(unittest.TestCase):
         first = fake_model("test-primary", 10, 4)
         second = fake_model("test-fallback", 20, 8)
 
-        def run(topic, state):
+        def run(topic, state, pause_after_plan=False):
             if "plan" not in state:
                 first.invoke(topic)
                 state["plan"] = [topic]
