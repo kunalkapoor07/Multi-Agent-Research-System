@@ -42,9 +42,17 @@ A run usually takes 2 to 3 minutes. The time and tokens it used are shown with t
 
 ## Check the claims
 
-The **Claims** tab puts each statement beside the passage it cites, marks the words they share, and gives one of six labels: wording found, partly found, figure not on page, wording not found, page not read, or no source. The tab opens on the statements that need a look. The final revision also receives this list and is asked to correct, cite or remove those statements.
+The **Claims** tab puts each statement beside the passage it cites, marks the words they share, and gives one of seven labels: wording found, partly found, may say the opposite, figure not on page, wording not found, page not read, or no source. The tab opens on the statements that need a look. The final revision also receives this list and is asked to correct, cite or remove those statements.
 
-The comparison only matches words and figures. On 20 statements written and labelled for this project, it gave "Wording found" to 6 of 10 supported statements and to 5 of 10 unsupported ones. It did catch all three wrong figures. Use it to find the passage quickly, and then read the passage. The [example report](https://researchmind-gilt.vercel.app) includes a wrong figure to find.
+The comparison only matches words and figures. This is what it did on [SciFact](https://github.com/allenai/scifact), a public set of claims that scientists checked against research abstracts:
+
+| The abstract | "Wording found" | "May say the opposite" |
+|---|---:|---:|
+| Supports the claim | 67 of 138 | 0 |
+| Contradicts it | 13 of 71 | 9 |
+| Says neither | 9 of 131 | 2 |
+
+So "Wording found" is a good sign but not proof, and most contradictions end up under "Partly found". The passage it shows holds a sentence the scientists chose in 99 of 209 cases. Use it to find the place, and then read the page. The [example report](https://researchmind-gilt.vercel.app) includes a wrong figure to find.
 
 ## Features
 
@@ -105,10 +113,11 @@ Repeat the same command after an interruption, using the same topic and path. Th
 |---|---|---|
 | [Passage ranking](docs/retrieval-evaluation.md), 8 cases | No | 8 of 8 ranked first |
 | [Citation records](docs/citation-evaluation.md), 5 cases | No | 5 of 5 correct |
-| Claim comparison, 20 cases: `python -m evaluation.score_claims` | No | See [Check the claims](#check-the-claims) |
+| Real claims from SciFact: `python -m evaluation.scifact` | No | Right paper first among 5,183 for 136 of 188 claims, and in the first four for 163. Plain BM25 gets 135 and 161 |
+| Claim comparison, 20 cases: `python -m evaluation.score_claims` | No | "Wording found" for 6 of 10 supported statements and 4 of 10 others |
 | Pipeline against one model call, 20 questions: `python -m evaluation.compare` | Yes | Not run yet |
 
-All the offline cases were written for this project, so they are regression checks and not independent scores. The last check compares the facts mentioned, checked statements, time and tokens. It uses paid services, so start with `--limit 2`.
+SciFact is independent of this project. It downloads 3 MB, takes about two minutes, and shows that the passage ranking is about as good as standard BM25, not better. The other offline cases were written for this project, so they only guard against changes. The last check opens every page that either method cites, then compares the facts mentioned, checked statements, time and tokens. It uses paid services, so start with `--limit 2`.
 
 ## Settings
 

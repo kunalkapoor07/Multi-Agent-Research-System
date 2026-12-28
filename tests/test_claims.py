@@ -1,11 +1,12 @@
 import json
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from claims import FIGURE, FOUND, MISSING, PARTLY, UNCITED, UNREAD, check_claims, feedback_for
-from evaluation import compare, score_claims
+from claims import FIGURE, FOUND, MISSING, OPPOSITE, PARTLY, UNCITED, UNREAD, check_claims, feedback_for
+from evaluation import compare, scifact, score_claims
 from pipeline import edited_queries, run_research
 from sample_report import example_results
 
@@ -44,7 +45,7 @@ class ClaimTests(unittest.TestCase):
 
     def test_published_scores(self):
         counts = score_claims.score()
-        self.assertEqual((counts[True][FOUND], counts[False][FOUND]), (6, 5))
+        self.assertEqual((counts[True][FOUND], counts[False][FOUND]), (6, 4))
 
     def test_sample_shows_a_figure_that_does_not_match(self):
         sample = example_results()
@@ -53,6 +54,27 @@ class ClaimTests(unittest.TestCase):
     def test_feedback_lists_only_problems(self):
         self.assertEqual(feedback_for(check_claims(f"Rail trips rose by 12% in 2021. [A]({URL})", PAGES)), "")
         self.assertIn("Rail trips rose by 21%", feedback_for(check_claims(f"Rail trips rose by 21%. [A]({URL})", PAGES)))
+
+
+    def test_opposite_direction(self):
+        pages = [{"url": URL, "text": "Rail trips rose by 12% in 2021."}]
+        claim, = check_claims(f"Rail trips fell in 2021. [A]({URL})", pages)
+        self.assertEqual((claim.label, claim.terms), (OPPOSITE, ("2021", "rail", "rose", "trips")))
+
+    def test_direction_needs_opposite_words_and_no_denial(self):
+        pages = [{"url": URL, "text": "Fares rose and trips fell. Delays did not increase after the change."}]
+        self.assertNotIn(OPPOSITE, labels(f"Fares rose. [A]({URL}) Delays fell after the change. [A]({URL})", pages))
+
+
+class ScifactTests(unittest.TestCase):
+    def test_labels_and_ranking_on_a_small_set(self):
+        papers = {1: ["Rail trips", "Rail trips rose in spring.", "Costs were flat."], 2: ["Volcanoes", "Lava cools."]}
+        claims = [{"claim": "Rail trips fell in spring.", "cited_doc_ids": [1, 2],
+                   "evidence": {"1": [{"sentences": [0], "label": "CONTRADICT"}]}}]
+        labels, shown = scifact.label_counts(claims, papers)
+        self.assertEqual((labels["CONTRADICT"][OPPOSITE], labels[None][MISSING], shown), (1, 1, [True]))
+        words = {number: Counter(scifact._tokens(" ".join(texts))) for number, texts in papers.items()}
+        self.assertEqual(scifact.plain_bm25("lava", words), [2])
 
 
 class PipelineTests(unittest.TestCase):
@@ -83,6 +105,12 @@ class ComparisonTests(unittest.TestCase):
     def test_questions_are_usable(self):
         self.assertEqual(len({question["topic"] for question in compare.QUESTIONS}), 20)
         self.assertTrue(all(question["facts"] for question in compare.QUESTIONS))
+
+    def test_a_single_call_is_checked_against_the_pages_it_cites(self):
+        report = f"Rail trips rose by 12% in 2021. [A]({URL}) Trams grew. [B](https://example.org/b)"
+        read = {URL: PAGES[0]["text"], "https://example.org/b": f"{compare.SCRAPE_FAILED}: HTTP status 404."}
+        with patch.object(compare, "scrape_url", side_effect=read.get):
+            self.assertEqual(compare.open_cited(report, []), PAGES)
 
     def test_run_saves_carries_on_and_summarises(self):
         with tempfile.TemporaryDirectory() as folder:
