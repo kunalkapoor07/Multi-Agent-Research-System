@@ -112,6 +112,15 @@ class ComparisonTests(unittest.TestCase):
         with patch.object(compare, "scrape_url", side_effect=read.get):
             self.assertEqual(compare.open_cited(report, []), PAGES)
 
+    def test_single_call_is_scored_against_the_pages_it_cites(self):
+        agents = MagicMock()
+        agents.llm.invoke.return_value.text = f"Rail trips rose by 12% in 2021. [A]({URL})"
+        with patch.dict("sys.modules", agents=agents), \
+                patch.object(compare, "scrape_url", return_value=PAGES[0]["text"]) as scrape:
+            result = compare.measure({"topic": "Rail", "facts": ["12%"]}, compare.with_one_call)
+        scrape.assert_called_once_with(URL)
+        self.assertEqual((result["statements"], result["wording_found"], result["need_a_look"]), (1, 1, 0))
+
     def test_run_saves_carries_on_and_summarises(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "results.json"
