@@ -152,13 +152,14 @@ Without `ACCESS_CODE`, anyone with the link can run research on your API credits
 | `agents.py`, `tools.py`, `reader_guard.py` | The model, prompts, web search and page reading |
 | `retrieval.py`, `citations.py`, `claims.py` | Passage ranking, citation records and the claim comparison |
 | `checkpoint.py`, `history_archive.py`, `report_export.py` | Saving, restoring and exporting |
+| `fonts/` | Liberation Sans and DejaVu fonts for the PDF, with their licences |
 | `evaluation/` | Questions, labelled statements and the scripts that score them |
 
 ## Limits
 
 - Reports and critic feedback are AI-generated and can be wrong. Check important facts in the linked sources; neither the critic nor the lexical citation review is an independent factual-verification benchmark.
 - Report history lives only in the active browser session unless you download a JSON archive. Restoring sends the file into the app session; there is no shared server-side history database. Only restore trusted files to trusted deployments.
-- The PDF's built-in fonts cover a limited range of characters. Download Markdown to preserve the complete Unicode text.
+- The PDF's bundled fonts cover Latin, Greek, Cyrillic and common symbols. Hindi, Chinese, Japanese and emoji do not print correctly; download Markdown for those reports.
 - On Vercel's Hobby plan a connection lasts at most 5 minutes. After that the page reconnects and may lose the current report.
 - The reader keeps the first 15,000 characters of a page and refuses addresses on private networks.
 - Search snippets are bounded and flattened; the reader cannot request an unlisted URL directly. Public redirects are still allowed and validated at each hop, and repeated reads use an in-memory run cache.
